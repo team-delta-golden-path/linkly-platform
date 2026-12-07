@@ -78,7 +78,6 @@ jobs:
   # Plan for dev and prod, posted on the PR.
   plan:
     name: Plan (${{ matrix.environment }})
-    if: ${{ vars.AWS_PLAN_ROLE_ARN != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -96,7 +95,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::113016737928:role/github-actions-pipeline
           aws-region: eu-west-2
 
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
@@ -165,10 +164,7 @@ jobs:
             echo "::error::The checks job did not pass."
             exit 1
           fi
-          if [ "$PLAN" = "skipped" ]; then
-            echo "::error::No plan was run. Check that the AWS_PLAN_ROLE_ARN variable is set."
-            exit 1
-          elif [ "$PLAN" != "success" ]; then
+          if [ "$PLAN" != "success" ]; then
             echo "::error::A plan job did not pass."
             exit 1
           fi

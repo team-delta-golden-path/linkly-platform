@@ -25,7 +25,7 @@ module.exports = async ({ github, context, core }) => {
   const rows = checks.map(([name, r]) => `| ${name} | ${label(r)} |`);
   const plan = process.env.PLAN_JOB;
   const planText = plan === 'success' ? 'passed'
-    : plan === 'skipped' ? 'not run (AWS_PLAN_ROLE_ARN is not set)'
+    : plan === 'skipped' ? 'not run'
     : 'FAILED';
   rows.push(`| Terraform plan (dev and prod) | ${planText} |`);
 
@@ -34,7 +34,7 @@ module.exports = async ({ github, context, core }) => {
     if (r !== 'success' && !notRun(r)) todo.push(`- **${name}:** ${nextAction[name]}`);
   }
   if (plan !== 'success') {
-    todo.push('- **Plan:** open the plan comments for the reason. If there is no plan comment, the job failed before planning (for example AWS sign-in), so check the log and that `AWS_PLAN_ROLE_ARN` is correct.');
+    todo.push('- **Plan:** open the plan comments for the reason. If there is no plan comment, the job failed before planning (for example AWS sign-in), so check the log and that the role ARN in the workflow is correct.');
   }
   if (todo.length > 0) {
     todo.push('- If the log shows a timeout or rate limit, use "Re-run failed jobs". The pipeline already retried it 3 times.');

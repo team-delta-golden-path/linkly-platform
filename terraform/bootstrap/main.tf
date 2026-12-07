@@ -13,7 +13,9 @@ module "github_oidc" {
   }
 
   tags = {
-    Team      = "platform"
-    Component = "identity"
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "identity"
   }
 }

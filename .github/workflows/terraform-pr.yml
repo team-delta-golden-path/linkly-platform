@@ -46,7 +46,17 @@ jobs:
         continue-on-error: true
         run: bash scripts/validate.sh
 
-      - uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4.1.1
+      - name: Install TFLint
+        env:
+          TFLINT_VERSION: v0.64.0
+        run: |
+          base="https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}"
+          curl -sSfL -o "$RUNNER_TEMP/tflint.zip" "$base/tflint_linux_amd64.zip"
+          curl -sSfL -o "$RUNNER_TEMP/checksums.txt" "$base/checksums.txt"
+          (cd "$RUNNER_TEMP" && grep ' tflint_linux_amd64.zip$' checksums.txt | sed 's/tflint_linux_amd64.zip/tflint.zip/' | sha256sum -c -)
+          mkdir -p "$RUNNER_TEMP/bin"
+          unzip -q -o "$RUNNER_TEMP/tflint.zip" -d "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: TFLint
         id: tflint

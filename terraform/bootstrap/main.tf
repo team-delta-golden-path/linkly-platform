@@ -19,3 +19,23 @@ module "github_oidc" {
     Component  = "identity"
   }
 }
+
+module "ecr_push_role" {
+  source            = "./modules/ecr-push-role"
+  github_org        = "team-delta-golden-path"
+  github_org_id     = "362832112"
+  oidc_provider_arn = module.github_oidc.oidc_provider_arn
+
+  github_repos = {
+    "linkly-golden-path"      = "1482061104"
+    "linkly-service-template" = "1482667202"
+    "linkly-gitops"           = "1482075264"
+  }
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "identity"
+  }
+}

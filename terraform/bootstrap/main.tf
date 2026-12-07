@@ -4,12 +4,16 @@ module "s3" {
 }
 
 module "github_oidc" {
-  source       = "./modules/github-oidc"
-  github_org   = "team-delta-golden-path"
-  github_repos = ["linkly-platform", "linkly-golden-path"]
+  source        = "./modules/github-oidc"
+  github_org    = "team-delta-golden-path"
+  github_org_id = "362832112"
+
+  github_repos = {
+    "linkly-platform" = "1483654082"
+  }
 
   tags = {
-    Team       = "platform"
-    Component  = "identity"
+    Team      = "platform"
+    Component = "identity"
   }
 }

@@ -10,17 +10,21 @@ Creates:
 ## Usage
 
 module "github_oidc" {
-  source       = "./modules/github-oidc"
-  github_org   = "team-delta-golden-path"
-  github_repos = ["linkly-platform", "linkly-golden-path"]
+  source        = "./modules/github-oidc"
+  github_org    = "team-delta-golden-path"
+  github_org_id = "362832112"
+
+  github_repos = {
+    "linkly-platform" = "1483654082"
+  }
 }
 
 ## Inputs
 
 | Name | Required | Default | What it is |
 |---|---|---|---|
-| `github_org` | Yes | | GitHub org name |
-| `github_repos` | Yes | | Repos allowed to use the role |
+| `github_org_id` | Yes | | GitHub org ID (number) |
+| `github_repos` | Yes | | Map of repo name to repo ID |
 | `role_name` | No | `github-actions-pipeline` | Name of the pipeline role |
 | `boundary_name` | No | `pipeline-permissions-boundary` | Name of the boundary policy |
 | `allowed_services` | No | See `variables.tf` | AWS services the pipeline can use |
@@ -57,3 +61,4 @@ Get the role ARN with `terraform output github_actions_role_arn` in the bootstra
 
 - Only one GitHub OIDC provider can exist per AWS account
 - This is part of bootstrap, so it is applied once by an engineer using SSO after the PR is merged. The pipeline cannot create its own role
+- Our org uses GitHub's immutable OIDC subject (`repo:org@orgId/repo@repoId:...`), so repo IDs are needed. Get one with `gh api repos/<org>/<repo> --jq .id`

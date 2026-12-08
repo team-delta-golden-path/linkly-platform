@@ -41,7 +41,7 @@ resource "aws_subnet" "public" {
 }
 
 resource "aws_subnet" "private" {
-  count = var.environment == "prod" ? 3 : 2  # 2 subnets across 2 azs a requirement for eks auto mode but we will only schedule on one in devv using node pools
+  count = var.environment == "prod" ? 3 : 2 # 2 subnets across 2 azs a requirement for eks auto mode but we will only schedule on one in devv using node pools
 
   vpc_id                  = aws_vpc.main.id
   availability_zone       = data.aws_availability_zones.available.names[count.index]
@@ -49,7 +49,7 @@ resource "aws_subnet" "private" {
   map_public_ip_on_launch = false
 
   tags = {
-    Name                              = "${var.environment}-private-${count.index + 1}"
+    Name = "${var.environment}-private-${count.index + 1}"
   }
 }
 
@@ -140,8 +140,8 @@ resource "aws_vpc_endpoint" "s3" {
 # Security Groups
 
 resource "aws_security_group" "nlb" {
-  name        = "${var.nlb_sg_name}-${var.environment}"
-  vpc_id      = aws_vpc.main.id
+  name   = "${var.nlb_sg_name}-${var.environment}"
+  vpc_id = aws_vpc.main.id
 
   tags = {
     Name = "${var.nlb_sg_name}-${var.environment}"

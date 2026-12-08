@@ -1,5 +1,5 @@
 variable "environment" {
-  type        = string
+  type = string
 
   validation {
     condition     = contains(["dev", "prod"], var.environment)

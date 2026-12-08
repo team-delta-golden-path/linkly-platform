@@ -49,14 +49,7 @@ jobs:
       - name: Install TFLint
         env:
           TFLINT_VERSION: v0.64.0
-        run: |
-          base="https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}"
-          curl -sSfL -o "$RUNNER_TEMP/tflint.zip" "$base/tflint_linux_amd64.zip"
-          curl -sSfL -o "$RUNNER_TEMP/checksums.txt" "$base/checksums.txt"
-          (cd "$RUNNER_TEMP" && grep ' tflint_linux_amd64.zip$' checksums.txt | sed 's/tflint_linux_amd64.zip/tflint.zip/' | sha256sum -c -)
-          mkdir -p "$RUNNER_TEMP/bin"
-          unzip -q -o "$RUNNER_TEMP/tflint.zip" -d "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        run: bash scripts/install-tflint.sh
 
       - name: TFLint
         id: tflint
@@ -78,12 +71,7 @@ jobs:
           VALIDATE: ${{ steps.validate.outcome }}
           TFLINT: ${{ steps.tflint.outcome }}
           CHECKOV: ${{ steps.checkov.outcome }}
-        run: |
-          fail=0
-          for result in "$FMT" "$VALIDATE" "$TFLINT" "$CHECKOV"; do
-            [ "$result" = "success" ] || fail=1
-          done
-          exit "$fail"
+        run: bash scripts/gate.sh checks
 
   # Plan for dev and prod, posted on the PR.
   plan:
@@ -128,14 +116,11 @@ jobs:
           script: await require('./scripts/post-plan-comment.js')({ github, context, core })
 
       - name: Fail if the plan failed
-        if: ${{ steps.plan.outputs.exitcode != '0' && steps.plan.outputs.exitcode != '2' }}
         env:
           STAGE: ${{ steps.plan.outputs.stage }}
           CODE: ${{ steps.plan.outputs.exitcode }}
           ENVIRONMENT: ${{ matrix.environment }}
-        run: |
-          echo "::error::terraform $STAGE failed for $ENVIRONMENT (code $CODE). See the PR comment or the log above."
-          exit 1
+        run: bash scripts/gate.sh plan
 
   # One status comment and one pass/fail result.
   summary:
@@ -167,14 +152,4 @@ jobs:
         env:
           CHECKS: ${{ needs.checks.result }}
           PLAN: ${{ needs.plan.result }}
-        run: |
-          echo "checks: $CHECKS"
-          echo "plan:   $PLAN"
-          if [ "$CHECKS" != "success" ]; then
-            echo "::error::The checks job did not pass."
-            exit 1
-          fi
-          if [ "$PLAN" != "success" ]; then
-            echo "::error::A plan job did not pass."
-            exit 1
-          fi
+        run: bash scripts/gate.sh summary

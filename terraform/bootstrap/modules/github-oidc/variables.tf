@@ -38,7 +38,6 @@ variable "allowed_services" {
     "kms:*",
     "secretsmanager:*",
     "ssm:*",
-    "iam:*",
     "sts:*"
   ]
 }
@@ -46,4 +45,38 @@ variable "allowed_services" {
 variable "tags" {
   type    = map(string)
   default = {}
+}
+
+variable "iam_actions" {
+  type = list(string)
+  default = [
+    "iam:Get*",
+    "iam:List*",
+    "iam:CreateRole",
+    "iam:DeleteRole",
+    "iam:UpdateRole",
+    "iam:TagRole",
+    "iam:UntagRole",
+    "iam:PutRolePolicy",
+    "iam:DeleteRolePolicy",
+    "iam:AttachRolePolicy",
+    "iam:DetachRolePolicy",
+    "iam:PutRolePermissionsBoundary",
+    "iam:PassRole",
+    "iam:CreatePolicy",
+    "iam:DeletePolicy",
+    "iam:CreatePolicyVersion",
+    "iam:DeletePolicyVersion",
+    "iam:TagPolicy",
+    "iam:UntagPolicy",
+    "iam:CreateServiceLinkedRole",
+    "iam:CreateInstanceProfile",
+    "iam:DeleteInstanceProfile",
+    "iam:AddRoleToInstanceProfile",
+    "iam:RemoveRoleFromInstanceProfile",
+    "iam:TagInstanceProfile",
+    "iam:CreateOpenIDConnectProvider",
+    "iam:DeleteOpenIDConnectProvider",
+    "iam:TagOpenIDConnectProvider"
+  ]
 }

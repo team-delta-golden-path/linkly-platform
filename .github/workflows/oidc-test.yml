@@ -1,0 +1,30 @@
+name: oidc-test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to AWS with the apply role
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::113016737928:role/github-actions-pipeline
+          aws-region: eu-west-2
+
+      - name: Check who we are
+        run: aws sts get-caller-identity
+        
+      - name: Try to create a role without the boundary
+        run: |
+          if aws iam create-role --role-name boundary-test --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}'; then
+            echo "Role was created without the boundary. The boundary is not working"
+            aws iam delete-role --role-name boundary-test
+            exit 1
+          fi
+          echo "Blocked as expected"

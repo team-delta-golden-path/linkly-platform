@@ -63,4 +63,4 @@ terraform -chdir=terraform/environments/prod init
 
 Terraform will automatically connect to the configured S3 backend and use native state locking.
 
-Do not include the bootstrap directory in environment teardown operations.
+Do not include the bootstrap directory in environment teardown operations.<- Do not add Terraform PR summary as a required check until plan can sign smoke test -->

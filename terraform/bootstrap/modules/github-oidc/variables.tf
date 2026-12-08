@@ -2,8 +2,12 @@ variable "github_org" {
   type = string
 }
 
+variable "github_org_id" {
+  type = string
+}
+
 variable "github_repos" {
-  type = list(string)
+  type = map(string)
 }
 
 variable "role_name" {

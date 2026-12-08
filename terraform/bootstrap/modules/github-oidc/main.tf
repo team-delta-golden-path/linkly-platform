@@ -3,7 +3,7 @@ data "aws_caller_identity" "current" {}
 locals {
   account_id   = data.aws_caller_identity.current.account_id
   boundary_arn = "arn:aws:iam::${local.account_id}:policy/${var.boundary_name}"
-  allowed_subs = [for repo in var.github_repos : "repo:${var.github_org}/${repo}:*"]
+  allowed_subs = [for repo, id in var.github_repos : "repo:${var.github_org}@${var.github_org_id}/${repo}@${id}:*"]
 }
 
 resource "aws_iam_openid_connect_provider" "github" {

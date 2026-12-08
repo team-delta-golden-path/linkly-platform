@@ -1,0 +1,25 @@
+# Infrastructure change log
+
+A record of every change applied to Linkly's AWS account, so we can always answer who asked, who approved, what changed and how it was applied.
+
+Linkly's head of security wants "every change to AWS reviewed and on record". Changes applied by the pipeline are already on record in the PR and the GitHub Actions run, so they only need a line here when something unusual happens. **Anything applied by hand from a laptop (for example bootstrap) must be added here in the same PR, or straight after.**
+
+## How to add an entry
+
+Add a row at the top of the table. Keep it to one line.
+
+| Column | What to write |
+| --- | --- |
+| Date | `YYYY-MM-DD HH:MM` (UK time) |
+| Who applied | Name of the person, or `pipeline` |
+| What changed | Short description, with the Terraform root (`bootstrap`, `environments/dev`, `environments/prod`) |
+| How | `local + SSO` or `pipeline` |
+| PR / run | Link to the PR and, for the pipeline, the Actions run |
+| Approved by | Who approved the PR |
+
+## Log
+
+| Date | Who applied | What changed | How | PR / run | Approved by |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-06 (by 19:57) | Roman | `bootstrap`: GitHub OIDC provider, pipeline role and permissions boundary created | local + SSO | linkly-golden-path #22 | Ibrahim |
+| 2026-12-04 09:31 | Salem | `bootstrap`: Terraform state buckets `linkly-dev-tfstate` and `linkly-prod-tfstate` created, then state migrated to S3 | local + SSO, applied before the PR was reviewed | linkly-golden-path #18 (merged 2026-12-05) | Ibrahim |

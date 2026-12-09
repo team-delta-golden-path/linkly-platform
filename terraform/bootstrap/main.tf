@@ -27,9 +27,7 @@ module "ecr_push_role" {
   oidc_provider_arn = module.github_oidc.oidc_provider_arn
 
   github_repos = {
-    "linkly-golden-path"      = "1482061104"
     "linkly-service-template" = "1482667202"
-    "linkly-gitops"           = "1482075264"
     "test-repo"               = "1484794821"
   }
 

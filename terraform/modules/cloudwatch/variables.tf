@@ -21,3 +21,8 @@ variable "platform_retention_days" {
   type    = number
   default = 7
 }
+
+variable "create_platform_log_group" {
+    type = bool 
+    default = false
+}

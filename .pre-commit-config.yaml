@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -9,7 +9,7 @@ repos:
         args: [--branch, main]
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.96.1
+    rev: v1.109.6
     hooks:
       - id: terraform_fmt
       - id: terraform_validate
@@ -21,6 +21,19 @@ repos:
           - --args=--config-file __GIT_WORKING_DIR__/.checkov.yml
 
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.7
+    rev: v1.7.12
     hooks:
       - id: actionlint
+
+    # Security scan of the GitHub Actions workflows (unpinned actions, wide permissions)
+  - repo: https://github.com/bridgecrewio/checkov
+    rev: 3.4.14
+    hooks:
+      - id: checkov
+        args: [--framework, github_actions, --config-file, .checkov.yml]
+
+  # Stops secrets like AWS keys or tokens being committed
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks

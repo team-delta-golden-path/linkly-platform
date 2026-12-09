@@ -25,3 +25,4 @@ terraform.rc
 !.env.example
 
 .terraform.tfstate.lock.info
+terraform/bootstrap/modules/**/.terraform.lock.hcl

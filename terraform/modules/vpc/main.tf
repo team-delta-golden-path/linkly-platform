@@ -21,38 +21,43 @@ resource "aws_default_security_group" "main_sg" {
 }
 
 resource "aws_subnet" "public" {
-  count = var.environment == "prod" ? 3 : 1
+  for_each = {
+    for i, az in data.aws_availability_zones.available.names : az => i
+    if i < (var.environment == "prod" ? 3 : 1)
+  }
 
   vpc_id                  = aws_vpc.main.id
-  availability_zone       = data.aws_availability_zones.available.names[count.index]
-  cidr_block              = cidrsubnet(var.vpc_cidr, 8, count.index)
+  availability_zone       = each.key
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, each.value)
   map_public_ip_on_launch = false
 
   tags = {
-    Name                     = "${var.environment}-public-${count.index + 1}"
+    Name                     = "${var.environment}-public-${each.value + 1}"
     "kubernetes.io/role/elb" = "1" # within our service.yaml we can reference our nlb in our public subnet using "service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing" rather than hardcoding subnet ids
   }
 }
 
 resource "aws_subnet" "private" {
-  count = var.environment == "prod" ? 3 : 2 # 2 subnets across 2 azs a requirement for eks auto mode but we will only schedule on one in devv using node pools
+  for_each = {
+    for i, az in data.aws_availability_zones.available.names : az => i
+    if i < (var.environment == "prod" ? 3 : 2)
+  } # 2 subnets across 2 azs a requirement for eks auto mode but we will only schedule on one in devv using node pools
 
   vpc_id                  = aws_vpc.main.id
-  availability_zone       = data.aws_availability_zones.available.names[count.index]
-  cidr_block              = cidrsubnet(var.vpc_cidr, 4, count.index + 1)
+  availability_zone       = each.key
+  cidr_block              = cidrsubnet(var.vpc_cidr, 4, each.value + 1)
   map_public_ip_on_launch = false
 
   tags = {
-    Name = "${var.environment}-private-${count.index + 1}"
+    Name = "${var.environment}-private-${each.value + 1}"
   }
 }
 
 resource "aws_eip" "nat" {
-  count  = 1
   domain = "vpc"
 
   tags = {
-    Name = "nat-eip-${count.index + 1}"
+    Name = "nat-eip"
   }
 }
 
@@ -92,9 +97,9 @@ resource "aws_route" "public_internet" {
 }
 
 resource "aws_route_table_association" "public" {
-  count = length(aws_subnet.public)
+  for_each = aws_subnet.public
 
-  subnet_id      = aws_subnet.public[count.index].id
+  subnet_id      = aws_subnet.public[each.key].id
   route_table_id = aws_route_table.public.id
 }
 
@@ -113,9 +118,9 @@ resource "aws_route" "private_nat" {
 }
 
 resource "aws_route_table_association" "private" {
-  count = length(aws_subnet.private)
+  for_each = aws_subnet.private
 
-  subnet_id      = aws_subnet.private[count.index].id
+  subnet_id      = aws_subnet.private[each.key].id
   route_table_id = aws_route_table.private.id
 }
 

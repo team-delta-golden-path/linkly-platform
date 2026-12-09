@@ -30,6 +30,7 @@ module "ecr_push_role" {
     "linkly-golden-path"      = "1482061104"
     "linkly-service-template" = "1482667202"
     "linkly-gitops"           = "1482075264"
+    "test-repo"               = "1484794821"
   }
 
   tags = {

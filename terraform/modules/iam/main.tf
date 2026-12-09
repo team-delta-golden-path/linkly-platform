@@ -1,7 +1,3 @@
-data "aws_caller_identity" "current" {}
-
-data "aws_region" "current" {}
-
 # EKS Cluster Role
 
 resource "aws_iam_role" "eks_cluster" {
@@ -209,4 +205,4 @@ resource "aws_iam_role_policy_attachment" "ecr_pull" {
 #   policy_arn = aws_iam_policy.cert_manager[0].arn
 # }
 
-# Fluent Bit IAM Role and Policy: need cloudwatch pr to merge to use log group arn outputs
+# Fluent Bit IAM Role and Policy: need cloudwatch pr to merge to use log group arn

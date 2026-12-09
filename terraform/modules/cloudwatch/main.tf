@@ -4,6 +4,7 @@ resource "aws_cloudwatch_log_group" "application" {
 }
 
 resource "aws_cloudwatch_log_group" "platform" {
+  count             = var.create_platform_log_group ? 1 : 0
   name              = var.platform_log_group_name
   retention_in_days = var.platform_retention_days
 }

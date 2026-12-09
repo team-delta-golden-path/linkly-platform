@@ -1,5 +1,5 @@
 variable "environment" {
-    type = string
+  type = string
 }
 
 variable "dev_retention_days" {
@@ -23,6 +23,6 @@ variable "platform_retention_days" {
 }
 
 variable "create_platform_log_group" {
-    type = bool 
-    default = false
+  type    = bool
+  default = false
 }

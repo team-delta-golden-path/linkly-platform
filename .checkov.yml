@@ -1,3 +1,5 @@
+# Checkov config for the infra PR pipeline (TEAMDELTA-19, TEAMDELTA-65).
+# Checkov decides what fails: every failed built-in check blocks the PR. No custom failure list.
 framework:
   - terraform
 
@@ -7,17 +9,8 @@ directory:
 compact: true
 quiet: true
 
-# Reports every finding, but only the checks below fail the build (public exposure, open admin ports, leaked keys).
-soft-fail: true
-hard-fail-on:
-  - CKV_AWS_53   # S3 block public ACLs
-  - CKV_AWS_54   # S3 block public policy
-  - CKV_AWS_55   # S3 ignore public ACLs
-  - CKV_AWS_56   # S3 restrict public buckets
-  - CKV_AWS_20   # S3 bucket ACL is not public-read
-  - CKV_AWS_57   # S3 bucket ACL is not public-read-write
-  - CKV_AWS_24   # security group does not open SSH to the world
-  - CKV_AWS_25   # security group does not open RDP to the world
-  - CKV_AWS_17   # RDS is not publicly accessible
-  - CKV_AWS_41   # no hardcoded AWS keys in the provider
-# TODO(missing: narrower IAM role): add CKV2_AWS_40 (full IAM privileges) once the OIDC role is narrowed; it fails today by design (PR #22).
+# Findings that already existed when TEAMDELTA-65 was done (S3 state buckets, OIDC role IAM).
+# Anything new, or any new resource, is checked in full.
+# Regenerate with: checkov -d terraform --create-baseline   (in a copy with no .checkov.yml)
+# TODO(missing: Checkov API key): severity filtering (block only HIGH and CRITICAL) needs a Prisma Cloud API key, without one it silently passes, so we use a baseline instead.
+baseline: terraform/.checkov.baseline

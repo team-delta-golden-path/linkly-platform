@@ -20,12 +20,6 @@ resource "aws_default_security_group" "main_sg" {
   }
 }
 
-data "aws_availability_zones" "available" {
-  state = "available"
-}
-
-data "aws_region" "london" {}
-
 resource "aws_subnet" "public" {
   count = var.environment == "prod" ? 3 : 1
 

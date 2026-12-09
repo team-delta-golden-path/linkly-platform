@@ -1,0 +1,59 @@
+{
+    "failed_checks": [
+        {
+            "file": "/bootstrap/modules/github-oidc/main.tf",
+            "findings": [
+                {
+                    "resource": "module.github_oidc.aws_iam_policy.boundary",
+                    "check_ids": [
+                        "CKV2_AWS_40",
+                        "CKV_AWS_286",
+                        "CKV_AWS_287",
+                        "CKV_AWS_288",
+                        "CKV_AWS_289",
+                        "CKV_AWS_290",
+                        "CKV_AWS_355"
+                    ]
+                },
+                {
+                    "resource": "module.github_oidc.aws_iam_policy.pipeline",
+                    "check_ids": [
+                        "CKV_AWS_286",
+                        "CKV_AWS_287",
+                        "CKV_AWS_288",
+                        "CKV_AWS_289",
+                        "CKV_AWS_290",
+                        "CKV_AWS_355"
+                    ]
+                }
+            ]
+        },
+        {
+            "file": "/bootstrap/modules/s3/main.tf",
+            "findings": [
+                {
+                    "resource": "module.s3.aws_s3_bucket.terraform_state[\"dev\"]",
+                    "check_ids": [
+                        "CKV2_AWS_61",
+                        "CKV2_AWS_62",
+                        "CKV_AWS_144",
+                        "CKV_AWS_145",
+                        "CKV_AWS_18"
+                    ]
+                },
+                {
+                    "resource": "module.s3.aws_s3_bucket.terraform_state[\"prod\"]",
+                    "check_ids": [
+                        "CKV2_AWS_6",
+                        "CKV2_AWS_61",
+                        "CKV2_AWS_62",
+                        "CKV_AWS_144",
+                        "CKV_AWS_145",
+                        "CKV_AWS_18",
+                        "CKV_AWS_21"
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -17,6 +17,13 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 resource "aws_iam_policy" "boundary" {
+  # checkov:skip=CKV_AWS_286:Boundary for the Terraform apply role, deny statements block escalation
+  # checkov:skip=CKV_AWS_287:Boundary for the Terraform apply role, IAM users and access keys are denied
+  # checkov:skip=CKV_AWS_288:Terraform apply role needs to manage S3, secrets and SSM
+  # checkov:skip=CKV_AWS_289:Terraform apply role needs to manage IAM and KMS policies
+  # checkov:skip=CKV_AWS_290:Terraform apply role needs write access to build infrastructure
+  # checkov:skip=CKV_AWS_355:Resources are created by Terraform so ARNs are not known ahead of time
+
   name = var.boundary_name
   tags = var.tags
 
@@ -124,6 +131,13 @@ resource "aws_iam_role" "pipeline" {
 }
 
 resource "aws_iam_policy" "pipeline" {
+  # checkov:skip=CKV_AWS_287:Terraform apply role needs to read and manage secrets, IAM users and access keys are denied by the boundary
+  # checkov:skip=CKV_AWS_286:Terraform apply role, limited by the permissions boundary and main-only trust
+  # checkov:skip=CKV_AWS_288:Terraform apply role needs to manage S3, secrets and SSM
+  # checkov:skip=CKV_AWS_289:Terraform apply role needs to manage IAM and KMS policies
+  # checkov:skip=CKV_AWS_290:Terraform apply role needs write access to build infrastructure
+  # checkov:skip=CKV_AWS_355:Resources are created by Terraform so ARNs are not known ahead of time
+
   name = "${var.role_name}-permissions"
   tags = var.tags
 

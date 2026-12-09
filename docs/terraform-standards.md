@@ -82,7 +82,7 @@ S3 buckets we keep (state, logs) have versioning on and a lifecycle configuratio
 
 ## How CI enforces this
 
-All of these run in the "Checks" job of the Terraform PR workflow and must pass before the plan runs. Run them locally before pushing: `terraform fmt -recursive terraform`, `bash scripts/validate.sh`, `bash scripts/lint.sh`.
+All of these run as jobs in the Terraform PR workflow and must pass before the plan runs. Run them locally before pushing: `terraform fmt -recursive terraform`, `bash scripts/validate.sh`, `tflint --init && tflint --recursive --config="$PWD/.tflint.hcl" --minimum-failure-severity=notice`.
 
 | Rule | Check |
 | --- | --- |

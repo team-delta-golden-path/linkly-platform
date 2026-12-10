@@ -19,6 +19,24 @@ resource "aws_iam_policy" "boundary" {
         Resource = "*"
       },
       {
+        Sid      = "TerraformStateBucketAccess"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate"
+      },
+      {
+        Sid      = "TerraformStateObjectAccess"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*"
+      },
+      {
+        Sid      = "TerraformStateLockAccess"
+        Effect   = "Allow"
+        Action   = ["s3:DeleteObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*.tflock"
+      },
+      {
         Sid      = "AllowIam"
         Effect   = "Allow"
         Action   = ["iam:*"]
@@ -123,6 +141,24 @@ resource "aws_iam_policy" "pipeline" {
         Effect   = "Allow"
         Action   = var.allowed_services
         Resource = "*"
+      },
+      {
+        Sid      = "TerraformStateBucketAccess"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate"
+      },
+      {
+        Sid      = "TerraformStateObjectAccess"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*"
+      },
+      {
+        Sid      = "TerraformStateLockAccess"
+        Effect   = "Allow"
+        Action   = ["s3:DeleteObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*.tflock"
       },
       {
         Effect   = "Allow"

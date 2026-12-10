@@ -4,8 +4,8 @@ cloudwatch_log_groups = {
 }
 
 cloudwatch_tags = {
-  Team       = "platform"
-  Service    = "logging"
+  Team    = "platform"
+  Service = "logging"
 }
 
 environment      = "prod"

@@ -5,8 +5,8 @@ variable "cloudwatch_log_groups" {
 
 variable "cloudwatch_tags" {
   description = "Tags for CloudWatch resources"
-}  
-  
+}
+
 variable "environment" {
   description = "Deployment environment for the VPC and its associated resources."
   type        = string

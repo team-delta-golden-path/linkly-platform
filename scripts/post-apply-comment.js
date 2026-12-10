@@ -48,7 +48,7 @@ module.exports = async ({ github, context, core }) => {
       if (where === 'Log in to AWS') {
         todo.push(`- **${env}:** the AWS login failed. Check that the apply role exists and that bootstrap is up.`);
       } else if (where === 'Terraform apply') {
-        todo.push(`- **${env}:** read the error in the job summary. AWS may be partly changed. If it was a timeout or rate limit, use "Re-run failed jobs" (it plans again and carries on). Otherwise fix it with a new reviewed PR.`);
+        todo.push(`- **${env}:** read the error in the job summary. AWS may be partly changed. If it was a timeout or rate limit, use "Re-run failed jobs" (it plans again and carries on, and skips itself if a newer commit has landed on main). Otherwise fix it with a new reviewed PR.`);
       } else {
         todo.push(`- **${env}:** see the log. If it was a timeout or rate limit, use "Re-run failed jobs".`);
       }

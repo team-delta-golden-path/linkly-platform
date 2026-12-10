@@ -18,19 +18,38 @@ env:
   TF_VERSION: "^1.10.0"
 
 jobs:
-  # Plans, then applies that saved plan to dev and then prod, one at a time, stopping if dev fails.
-  apply:
-    name: Apply (${{ matrix.environment }})
+  # Skips everything below if a newer commit has landed on main, so an old run can never roll AWS back.
+  check-latest:
+    name: Check this is the latest commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      latest: ${{ steps.check.outputs.latest }}
+    steps:
+      - name: Compare with the tip of main
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          tip=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
+          if [ "$tip" = "$RUN_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not applying. $RUN_SHA is not the latest commit on main ($tip), so a newer run covers it."
+          fi
+
+  # Plans, then applies that saved plan to dev.
+  apply-dev:
+    name: Apply (dev)
+    needs: [check-latest]
+    if: ${{ needs.check-latest.outputs.latest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
       contents: read
       id-token: write
-    strategy:
-      fail-fast: true
-      max-parallel: 1
-      matrix:
-        environment: [dev, prod]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,21 +67,57 @@ jobs:
           terraform_wrapper: false
 
       - name: Terraform init
-        run: bash scripts/apply.sh init "${{ matrix.environment }}"
+        run: bash scripts/apply.sh init dev
 
       - name: Terraform plan
         id: plan
-        run: bash scripts/apply.sh plan "${{ matrix.environment }}"
+        run: bash scripts/apply.sh plan dev
 
       - name: Terraform apply
         if: ${{ steps.plan.outputs.changes == 'true' }}
-        run: bash scripts/apply.sh apply "${{ matrix.environment }}"
+        run: bash scripts/apply.sh apply dev
+
+  # Same as dev, but only starts once the dev apply has succeeded.
+  apply-prod:
+    name: Apply (prod)
+    needs: [apply-dev]
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::113016737928:role/github-actions-pipeline
+          aws-region: eu-west-2
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: bash scripts/apply.sh init prod
+
+      - name: Terraform plan
+        id: plan
+        run: bash scripts/apply.sh plan prod
+
+      - name: Terraform apply
+        if: ${{ steps.plan.outputs.changes == 'true' }}
+        run: bash scripts/apply.sh apply prod
 
   # Posts one comment on the merged PR with the result and log link for each environment, even after a failure.
   summary:
     name: Terraform apply summary
-    if: ${{ !cancelled() }}
-    needs: [apply]
+    needs: [check-latest, apply-dev, apply-prod]
+    if: ${{ !cancelled() && needs.check-latest.outputs.latest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

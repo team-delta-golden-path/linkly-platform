@@ -1,3 +1,4 @@
 output "role_arn" {
-  value = aws_iam_role.ecr_push.arn
+  description = "ARN of the ECR push role."
+  value       = aws_iam_role.ecr_push.arn
 }

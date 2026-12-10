@@ -26,13 +26,13 @@ module.exports = async ({ github, context, core }) => {
     'Terraform fmt': 'Run `terraform fmt -recursive` and push.',
     'Terraform validate': 'Fix the error in the log. This is a code problem, so retrying will not help.',
     'TFLint': 'Fix the finding, or disable the rule in `.tflint.hcl` with a reason.',
-    'Checkov': 'Fix the finding. If it must stay, add a justified skip in `.checkov.yml` and say why in the PR description.',
+    'Trivy': 'Fix the finding. If it must stay, add a justified `#trivy:ignore:<id>` comment and say why in the PR description.',
   };
   const checks = [
     ['Terraform fmt', process.env.FMT],
     ['Terraform validate', process.env.VALIDATE],
     ['TFLint', process.env.TFLINT],
-    ['Checkov', process.env.CHECKOV],
+    ['Trivy', process.env.TRIVY],
   ];
   const notRun = r => r === 'skipped' || r === '';
   const label = r => r === 'success' ? 'passed' : (notRun(r) ? 'did not run' : 'FAILED');

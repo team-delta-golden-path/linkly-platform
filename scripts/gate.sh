@@ -14,7 +14,7 @@ case "${1:-}" in
   summary)
     # Every job must have succeeded. A skipped job (for example the plan after a failed check) counts as a failure.
     fail=0
-    for job in FMT VALIDATE TFLINT CHECKOV PLAN; do
+    for job in FMT VALIDATE TFLINT TRIVY PLAN; do
       result="${!job:-}"
       echo "${job}: ${result}"
       [ "$result" = "success" ] || fail=1

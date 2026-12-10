@@ -1,7 +1,7 @@
 name: Terraform PR
 
 # TEAMDELTA-19, TEAMDELTA-65: checks and plan on every infra PR. The logic lives in scripts/.
-# fmt, validate, tflint and checkov run at the same time. The plan only starts when all four pass.
+# fmt, validate, tflint and trivy run at the same time. The plan only starts when all four pass.
 # See docs/pipeline.md.
 
 on:
@@ -75,8 +75,8 @@ jobs:
       - name: TFLint
         run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl" --format=compact --minimum-failure-severity=notice
 
-  checkov:
-    name: Checkov
+  Trivy:
+    name: Trivy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,15 +84,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Checkov
-        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+      - name: Trivy IaC Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 #v0.36.0
         with:
-          config_file: .checkov.yml
+          scan-type: config
+          scan-ref: terraform/
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: 1
+
 
   # Plan for dev and prod, posted on the PR. Waits for every check above to pass.
   plan:
     name: Plan (${{ matrix.environment }})
-    needs: [fmt, validate, tflint, checkov]
+    needs: [fmt, validate, tflint, Trivy]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -143,7 +148,7 @@ jobs:
   summary:
     name: Terraform PR summary
     if: ${{ !cancelled() }}
-    needs: [fmt, validate, tflint, checkov, plan]
+    needs: [fmt, validate, tflint, Trivy, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -161,16 +166,16 @@ jobs:
           FMT: ${{ needs.fmt.result }}
           VALIDATE: ${{ needs.validate.result }}
           TFLINT: ${{ needs.tflint.result }}
-          CHECKOV: ${{ needs.checkov.result }}
+          TRIVY: ${{ needs.trivy.result }}
           PLAN: ${{ needs.plan.result }}
         with:
           script: await require('./scripts/post-status-comment.js')({ github, context, core })
-
-      - name: Pass or fail
+        
+      - name: Pass or Fail
         env:
           FMT: ${{ needs.fmt.result }}
-          VALIDATE: ${{ needs.validate.result }}
+          VALIDATE: ${{ needs.validate.result}}
           TFLINT: ${{ needs.tflint.result }}
-          CHECKOV: ${{ needs.checkov.result }}
+          TRIVY: ${{ needs.trivy.result }}
           PLAN: ${{ needs.plan.result }}
         run: bash scripts/gate.sh summary

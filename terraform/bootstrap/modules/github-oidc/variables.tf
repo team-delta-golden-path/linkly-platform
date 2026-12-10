@@ -32,7 +32,6 @@ variable "allowed_services" {
     "ec2:*",
     "eks:*",
     "ecr:*",
-    "s3:*",
     "sqs:*",
     "dynamodb:*",
     "elasticloadbalancing:*",

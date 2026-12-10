@@ -1,3 +1,13 @@
+cloudwatch_log_groups = {
+  "/linkly/dev/application" = 3
+}
+
+cloudwatch_tags = {
+  Team       = "platform"
+  Service    = "logging"
+  CostCentre = "platform"
+}
+
 environment      = "dev"
 vpc_cidr         = "10.1.0.0/16"
 public_az_count  = 1

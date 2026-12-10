@@ -3,10 +3,9 @@ resource "aws_vpc" "main" {
   enable_dns_support   = true
   enable_dns_hostnames = true
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.environment}-vpc"
-  }
-
+  })
 }
 
 resource "aws_default_security_group" "main_sg" {
@@ -15,79 +14,73 @@ resource "aws_default_security_group" "main_sg" {
   ingress = []
   egress  = []
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "default-sg-deny-all"
-  }
+  })
 }
 
 resource "aws_subnet" "public" {
-  for_each = {
-    for i, az in data.aws_availability_zones.available.names : az => i
-    if i < (var.environment == "prod" ? 3 : 1)
-  }
+  for_each = local.public_subnets
 
   vpc_id                  = aws_vpc.main.id
   availability_zone       = each.key
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, each.value)
   map_public_ip_on_launch = false
 
-  tags = {
+  tags = merge(var.tags, {
     Name                     = "${var.environment}-public-${each.value + 1}"
     "kubernetes.io/role/elb" = "1" # within our service.yaml we can reference our nlb in our public subnet using "service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing" rather than hardcoding subnet ids
-  }
+  })
 }
 
 resource "aws_subnet" "private" {
-  for_each = {
-    for i, az in data.aws_availability_zones.available.names : az => i
-    if i < (var.environment == "prod" ? 3 : 2)
-  } # 2 subnets across 2 azs a requirement for eks auto mode but we will only schedule on one in devv using node pools
+  for_each = local.private_subnets # 2 subnets across 2 azs a requirement for eks auto mode but we will only schedule on one in devv using node pools
 
   vpc_id                  = aws_vpc.main.id
   availability_zone       = each.key
   cidr_block              = cidrsubnet(var.vpc_cidr, 4, each.value + 1)
   map_public_ip_on_launch = false
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.environment}-private-${each.value + 1}"
-  }
+  })
 }
 
 resource "aws_eip" "nat" {
   domain = "vpc"
 
-  tags = {
-    Name = "nat-eip"
-  }
+  tags = merge(var.tags, {
+    Name = "${var.environment}-nat-eip"
+  })
 }
 
 resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.environment}-igw"
-  }
+  })
 }
 
 #### NAT
 
 resource "aws_nat_gateway" "main" {
-  allocation_id = aws_eip.nat[0].id
-  subnet_id     = aws_subnet.public[0].id
+  allocation_id = aws_eip.nat.id
+  subnet_id     = aws_subnet.public[data.aws_availability_zones.available.names[0]].id
 
   depends_on = [aws_internet_gateway.main]
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.environment}-nat"
-  }
+  })
 }
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.environment}-public-route-table"
-  }
+  })
 }
 
 resource "aws_route" "public_internet" {
@@ -99,16 +92,16 @@ resource "aws_route" "public_internet" {
 resource "aws_route_table_association" "public" {
   for_each = aws_subnet.public
 
-  subnet_id      = aws_subnet.public[each.key].id
+  subnet_id      = each.value.id
   route_table_id = aws_route_table.public.id
 }
 
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.environment}-private-route-table"
-  }
+  })
 }
 
 resource "aws_route" "private_nat" {
@@ -120,71 +113,76 @@ resource "aws_route" "private_nat" {
 resource "aws_route_table_association" "private" {
   for_each = aws_subnet.private
 
-  subnet_id      = aws_subnet.private[each.key].id
+  subnet_id      = each.value.id
   route_table_id = aws_route_table.private.id
 }
 
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.main.id
-  service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"
+  service_name      = "com.amazonaws.${data.aws_region.london.region}.s3"
   vpc_endpoint_type = "Gateway"
 
   route_table_ids = [aws_route_table.private.id]
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.environment}-s3-endpoint"
-  }
+  })
 }
 
 # Security Groups
 
 resource "aws_security_group" "nlb" {
-  name   = "${var.nlb_sg_name}-${var.environment}"
-  vpc_id = aws_vpc.main.id
+  name        = "${var.nlb_sg_name}-${var.environment}"
+  description = "Security group for the Network Load Balancer"
+  vpc_id      = aws_vpc.main.id
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.nlb_sg_name}-${var.environment}"
-  }
+  })
 }
 
-resource "aws_security_group_rule" "nlb_http" {
-  type              = "ingress"
-  description       = "Allow HTTP traffic, wil be redirected to HTTPS"
+resource "aws_vpc_security_group_ingress_rule" "nlb_http" {
+  description       = "Allow HTTP traffic, will be redirected to HTTPS"
   security_group_id = aws_security_group.nlb.id
   from_port         = 80
   to_port           = 80
-  protocol          = "tcp"
-  cidr_blocks       = ["0.0.0.0/0"]
+  ip_protocol       = "tcp"
+  cidr_ipv4         = "0.0.0.0/0"
+
+  tags = var.tags
 }
 
-resource "aws_security_group_rule" "nlb_https" {
-  type              = "ingress"
+resource "aws_vpc_security_group_ingress_rule" "nlb_https" {
   description       = "Allow inbound HTTPS traffic"
   security_group_id = aws_security_group.nlb.id
   from_port         = 443
   to_port           = 443
-  protocol          = "tcp"
-  cidr_blocks       = ["0.0.0.0/0"]
+  ip_protocol       = "tcp"
+  cidr_ipv4         = "0.0.0.0/0"
+
+  tags = var.tags
 }
 
-resource "aws_security_group_rule" "nlb_to_traefik_http" {
-  type                     = "egress"
-  description              = "Allow outbound traffic to Traefik HTTP entrypoint"
-  security_group_id        = aws_security_group.nlb.id
-  source_security_group_id = aws_security_group.eks_nodes.id
-  from_port                = 8000
-  to_port                  = 8000
-  protocol                 = "tcp"
+resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_http" {
+  description                  = "Allow outbound traffic to Traefik HTTP entrypoint"
+  security_group_id            = aws_security_group.nlb.id
+  referenced_security_group_id = aws_security_group.eks_nodes.id
+  from_port                    = 8000
+  to_port                      = 8000
+  ip_protocol                  = "tcp"
+
+  tags = var.tags
 }
 
-resource "aws_security_group_rule" "nlb_to_traefik_https" {
-  type                     = "egress"
-  description              = "Allow outbound traffic to Traefik HTTPS entrypoint"
-  security_group_id        = aws_security_group.nlb.id
-  source_security_group_id = aws_security_group.eks_nodes.id
-  from_port                = 8443
-  to_port                  = 8443
-  protocol                 = "tcp"
+resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_https" {
+  description                  = "Allow outbound traffic to Traefik HTTPS entrypoint"
+  security_group_id            = aws_security_group.nlb.id
+  referenced_security_group_id = aws_security_group.eks_nodes.id
+  from_port                    = 8443
+  to_port                      = 8443
+  ip_protocol                  = "tcp"
+
+  tags = var.tags
 }
 
 resource "aws_security_group" "eks_nodes" {
@@ -192,46 +190,47 @@ resource "aws_security_group" "eks_nodes" {
   description = "Security group for EKS worker nodes"
   vpc_id      = aws_vpc.main.id
 
-  tags = {
+  tags = merge(var.tags, {
     Name = "${var.eks_nodes_sg_name}-${var.environment}"
-  }
+  })
 }
 
-resource "aws_security_group_rule" "node_to_node" {
-  type              = "ingress"
-  description       = "Allow unrestricted node to node communication" #temporary just to get stuff running we'll implement network policies along with sgs, if we get time we'll tighten down the sg infra side
+resource "aws_vpc_security_group_ingress_rule" "node_to_node" {
+  description                  = "Allow unrestricted node to node communication" #temporary just to get stuff running we'll implement network policies along with sgs, if we get time we'll tighten down the sg infra side
+  security_group_id            = aws_security_group.eks_nodes.id
+  referenced_security_group_id = aws_security_group.eks_nodes.id
+  ip_protocol                  = "-1"
+
+  tags = var.tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nodes_outbound" {
+  description       = "Allow outbound traffic from EKS nodes"
   security_group_id = aws_security_group.eks_nodes.id
-  from_port         = 0
-  to_port           = 0
-  protocol          = "-1"
-  self              = true
+  ip_protocol       = "-1"
+  cidr_ipv4         = "0.0.0.0/0"
+
+  tags = var.tags
 }
 
-resource "aws_security_group_rule" "nodes_outbound" {
-  type              = "egress"
-  security_group_id = aws_security_group.eks_nodes.id
-  from_port         = 0
-  to_port           = 0
-  protocol          = "-1"
-  cidr_blocks       = ["0.0.0.0/0"]
+resource "aws_vpc_security_group_ingress_rule" "nodes_from_nlb_http" {
+  description                  = "Allow NLB traffic to Traefik HTTP entrypoint"
+  security_group_id            = aws_security_group.eks_nodes.id
+  referenced_security_group_id = aws_security_group.nlb.id
+  from_port                    = 8000
+  to_port                      = 8000
+  ip_protocol                  = "tcp"
+
+  tags = var.tags
 }
 
-resource "aws_security_group_rule" "nodes_from_nlb_http" {
-  type                     = "ingress"
-  description              = "Allow NLB traffic to Traefik HTTP entrypoint"
-  security_group_id        = aws_security_group.eks_nodes.id
-  source_security_group_id = aws_security_group.nlb.id
-  from_port                = 8000
-  to_port                  = 8000
-  protocol                 = "tcp"
-}
+resource "aws_vpc_security_group_ingress_rule" "nodes_from_nlb_https" {
+  description                  = "Allow NLB traffic to Traefik HTTPS entrypoint"
+  security_group_id            = aws_security_group.eks_nodes.id
+  referenced_security_group_id = aws_security_group.nlb.id
+  from_port                    = 8443
+  to_port                      = 8443
+  ip_protocol                  = "tcp"
 
-resource "aws_security_group_rule" "nodes_from_nlb_https" {
-  type                     = "ingress"
-  description              = "Allow NLB traffic to Traefik HTTPS entrypoint"
-  security_group_id        = aws_security_group.eks_nodes.id
-  source_security_group_id = aws_security_group.nlb.id
-  from_port                = 8443
-  to_port                  = 8443
-  protocol                 = "tcp"
+  tags = var.tags
 }

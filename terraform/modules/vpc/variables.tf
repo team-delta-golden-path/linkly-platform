@@ -1,23 +1,29 @@
 variable "environment" {
-  type = string
-
-  validation {
-    condition     = contains(["dev", "prod"], var.environment)
-    error_message = "Environment must be either dev or prod."
-  }
+  type        = string
 }
 
 variable "vpc_cidr" {
-  type    = string
-  default = "10.0.0.0/16"
+  type        = string
+}
+
+variable "public_az_count" {
+  type        = number
+}
+
+variable "private_az_count" {
+  type        = number
 }
 
 variable "nlb_sg_name" {
-  type    = string
-  default = "linkly-nlb-sg"
+  type        = string
+  default     = "linkly-nlb-sg"
 }
 
 variable "eks_nodes_sg_name" {
-  type    = string
-  default = "linkly-eks-nodes-sg"
+  type        = string
+  default     = "linkly-eks-nodes-sg"
+}
+
+variable "tags" {
+  type        = map(string)
 }

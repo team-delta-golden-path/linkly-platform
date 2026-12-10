@@ -1,19 +1,24 @@
 variable "environment" {
-  type = string
+  description = "Deployment environment for the VPC and its associated resources."
+  type        = string
 }
 
 variable "vpc_cidr" {
-  type = string
+  description = "IPv4 CIDR block assigned to the VPC."
+  type        = string
 }
 
 variable "public_az_count" {
-  type = number
+  description = "Number of Availability Zones in which to create public subnets."
+  type        = number
 }
 
 variable "private_az_count" {
-  type = number
+  description = "Number of Availability Zones in which to create private subnets."
+  type        = number
 }
 
 variable "vpc_tags" {
-  type = map(string)
+  description = "Map of tags applied to resources provisioned by the VPC module."
+  type        = map(string)
 }

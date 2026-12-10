@@ -28,7 +28,6 @@ module "ecr_push_role" {
 
   github_repos = {
     "linkly-service-template" = "1482667202"
-    "test-repo"               = "1484794821"
   }
 
   tags = {
@@ -36,5 +35,17 @@ module "ecr_push_role" {
     Service    = "platform"
     CostCentre = "platform"
     Component  = "identity"
+  }
+}
+
+module "ecr" {
+  source           = "./modules/ecr"
+  repository_names = ["linkly-service-template"]
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "registry"
   }
 }

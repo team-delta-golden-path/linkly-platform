@@ -8,7 +8,7 @@ Each repository keeps the newest `tagged_images_to_keep` tagged images and older
 module "ecr" {
   source                = "./modules/ecr"
   repository_names      = ["linkly-service-template"]
-  tagged_images_to_keep = 10
+  tagged_images_to_keep = 50
 
   tags = {
     Team       = "platform"

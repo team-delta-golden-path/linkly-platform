@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Usage: apply.sh init|plan|apply ENVIRONMENT (dev or prod)
+# Usage: apply.sh latest|init|state|plan|apply ENVIRONMENT (dev or prod)
 # TEAMDELTA-40. Runs one stage of the apply. Unlike plan.sh this FAILS LOUDLY: a real exit code on error,
 # and the Terraform error is copied into the job summary so nobody has to scroll the log.
+#   latest - is this run for the newest commit on main? Writes latest=true|false. Asked at the start of every job
+#            attempt, so a re-run of an old run cannot apply old code over newer changes
 #   init  - terraform init, retried only for temporary errors
+#   state - on a merge, is anything built in this environment? Writes build=true|false. A manual run always builds
 #   plan  - saves the plan to a file and writes changes=true|false to GITHUB_OUTPUT
 #   apply - applies exactly that saved plan file. Never retried: a failed apply is fixed by a person
 set -uo pipefail
@@ -13,7 +16,7 @@ env="${2:-}"
 case "$env" in
   dev | prod) ;;
   *)
-    echo "Usage: apply.sh init|plan|apply dev|prod" >&2
+    echo "Usage: apply.sh latest|init|state|plan|apply dev|prod" >&2
     exit 2
     ;;
 esac
@@ -49,10 +52,59 @@ fail() {
 }
 
 case "$stage" in
+  latest)
+    if [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
+      echo "::error::Apply only runs from main (this run is on ${GITHUB_REF:-unknown}). The AWS role only trusts main."
+      exit 1
+    fi
+    tip=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha) || {
+      echo "::error::Could not read the latest commit on main."
+      exit 1
+    }
+    if [ "$tip" = "${GITHUB_SHA:-}" ]; then
+      echo "latest=true" >> "$output"
+    else
+      echo "latest=false" >> "$output"
+      echo "::notice::Not applying $env. ${GITHUB_SHA:-unknown} is not the latest commit on main ($tip), so a newer run covers it."
+      {
+        echo "### Skipped ($env)"
+        echo
+        echo "This run is for an older commit than the latest on main, so nothing was applied. A newer run covers it."
+      } >> "$summary"
+    fi
+    ;;
+
   init)
     bash scripts/run-with-retry.sh "$tmp/init-$env.txt" terraform -chdir="$dir" init -input=false
     code=$?
     [ "$code" -eq 0 ] || fail init "$tmp/init-$env.txt" "$code"
+    ;;
+
+  state)
+    if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
+      echo "build=true" >> "$output"
+      exit 0
+    fi
+    terraform -chdir="$dir" state list > "$tmp/state-$env.txt" 2>&1
+    code=$?
+    if [ "$code" -eq 0 ]; then
+      count=$(grep -c . "$tmp/state-$env.txt" || true)
+    elif grep -q 'No state file was found' "$tmp/state-$env.txt"; then
+      count=0
+    else
+      fail "state check" "$tmp/state-$env.txt" "$code"
+    fi
+    if [ "$count" -gt 0 ]; then
+      echo "build=true" >> "$output"
+    else
+      echo "build=false" >> "$output"
+      echo "::notice::Skipping $env. Nothing is built there, so a merge does not rebuild it. Run this workflow by hand to build it."
+      {
+        echo "### Skipped ($env)"
+        echo
+        echo "Nothing is built in $env (its Terraform state is empty), so a merge does not rebuild it. Run this workflow by hand on main to build it."
+      } >> "$summary"
+    fi
     ;;
 
   plan)
@@ -97,7 +149,7 @@ case "$stage" in
     ;;
 
   *)
-    echo "Usage: apply.sh init|plan|apply dev|prod" >&2
+    echo "Usage: apply.sh latest|init|state|plan|apply dev|prod" >&2
     exit 2
     ;;
 esac

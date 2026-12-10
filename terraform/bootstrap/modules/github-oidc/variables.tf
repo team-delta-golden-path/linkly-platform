@@ -1,32 +1,37 @@
 variable "github_org" {
-  type = string
+  description = "GitHub organisation name, used in the OIDC subject."
+  type        = string
 }
 
 variable "github_org_id" {
-  type = string
+  description = "GitHub organisation ID, used in the immutable OIDC subject."
+  type        = string
 }
 
 variable "github_repos" {
-  type = map(string)
+  description = "Repos allowed to assume the pipeline roles, as repo name to repo ID."
+  type        = map(string)
 }
 
 variable "role_name" {
-  type    = string
-  default = "github-actions-pipeline"
+  description = "Name of the apply role used from main."
+  type        = string
+  default     = "github-actions-pipeline"
 }
 
 variable "boundary_name" {
-  type    = string
-  default = "pipeline-permissions-boundary"
+  description = "Name of the permissions boundary attached to the pipeline roles and to roles they create."
+  type        = string
+  default     = "pipeline-permissions-boundary"
 }
 
 variable "allowed_services" {
-  type = list(string)
+  description = "Service actions the pipeline role and its boundary allow."
+  type        = list(string)
   default = [
     "ec2:*",
     "eks:*",
     "ecr:*",
-    "s3:*",
     "sqs:*",
     "dynamodb:*",
     "elasticloadbalancing:*",
@@ -43,12 +48,14 @@ variable "allowed_services" {
 }
 
 variable "tags" {
-  type    = map(string)
-  default = {}
+  description = "Tags added to every resource this module creates."
+  type        = map(string)
+  default     = {}
 }
 
 variable "iam_actions" {
-  type = list(string)
+  description = "IAM actions the pipeline role and its boundary allow."
+  type        = list(string)
   default = [
     "iam:Get*",
     "iam:List*",

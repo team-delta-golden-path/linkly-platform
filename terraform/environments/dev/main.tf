@@ -3,6 +3,7 @@ module "cloudwatch" {
 
   log_groups      = var.cloudwatch_log_groups
   cloudwatch_tags = var.cloudwatch_tags
+}
     
 module "vpc" {
   source = "../../modules/vpc"

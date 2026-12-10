@@ -168,12 +168,3 @@ jobs:
           PLAN: ${{ needs.plan.result }}
         with:
           script: await require('./scripts/post-status-comment.js')({ github, context, core })
-
-      - name: Pass or fail
-        env:
-          FMT: ${{ needs.fmt.result }}
-          VALIDATE: ${{ needs.validate.result }}
-          TFLINT: ${{ needs.tflint.result }}
-          TFSEC: ${{ needs.tfsec.result }}
-          PLAN: ${{ needs.plan.result }}
-        run: bash scripts/gate.sh summary

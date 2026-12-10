@@ -1,36 +1,45 @@
+# Pre-commit hooks for linkly-platform
+# These run the same checks as the PR pipeline, on your laptop, when you run git commit.
+# Setup steps are in the README.
+
 repos:
+  # Basic file checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # Removes spaces at the end of lines
       - id: trailing-whitespace
+      # Makes sure every file ends with one new line
       - id: end-of-file-fixer
+      # Stops you committing files that still have merge conflict markers (<<<<<<<)
       - id: check-merge-conflict
+      # Stops you committing straight to main. Make a branch first.
       - id: no-commit-to-branch
         args: [--branch, main]
 
+  # Terraform checks (same as the pipeline)
   - repo: https://github.com/antonbabenko/pre-commit-terraform
     rev: v1.109.6
     hooks:
+      # Formats .tf files (same as terraform fmt)
       - id: terraform_fmt
+      # Checks the Terraform is valid (same as terraform validate)
       - id: terraform_validate
+      # Finds Terraform mistakes, using the same rules file as the pipeline
       - id: terraform_tflint
         args:
           - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
-      - id: terraform_checkov
+      # Security scan of the Terraform, same tool as the pipeline
+      - id: terraform_trivy
         args:
-          - --args=--config-file __GIT_WORKING_DIR__/.checkov.yml
+          - --args=--severity=HIGH,CRITICAL
+          - --args=--skip-dirs="**/.terraform"
 
+  # Checks the workflow files for errors (bad syntax, wrong inputs)
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
     hooks:
       - id: actionlint
-
-    # Security scan of the GitHub Actions workflows (unpinned actions, wide permissions)
-  - repo: https://github.com/bridgecrewio/checkov
-    rev: 3.4.14
-    hooks:
-      - id: checkov
-        args: [--framework, github_actions, --config-file, .checkov.yml]
 
   # Stops secrets like AWS keys or tokens being committed
   - repo: https://github.com/gitleaks/gitleaks

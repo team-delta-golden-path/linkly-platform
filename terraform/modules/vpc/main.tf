@@ -3,7 +3,7 @@ resource "aws_vpc" "main" {
   enable_dns_support   = true
   enable_dns_hostnames = true
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-vpc"
   })
 }
@@ -14,7 +14,7 @@ resource "aws_default_security_group" "main_sg" {
   ingress = []
   egress  = []
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "default-sg-deny-all"
   })
 }
@@ -27,7 +27,7 @@ resource "aws_subnet" "public" {
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, each.value)
   map_public_ip_on_launch = false
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name                     = "${var.environment}-public-${each.value + 1}"
     "kubernetes.io/role/elb" = "1" # within our service.yaml we can reference our nlb in our public subnet using "service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing" rather than hardcoding subnet ids
   })
@@ -41,7 +41,7 @@ resource "aws_subnet" "private" {
   cidr_block              = cidrsubnet(var.vpc_cidr, 4, each.value + 1)
   map_public_ip_on_launch = false
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-private-${each.value + 1}"
   })
 }
@@ -49,7 +49,7 @@ resource "aws_subnet" "private" {
 resource "aws_eip" "nat" {
   domain = "vpc"
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-nat-eip"
   })
 }
@@ -57,7 +57,7 @@ resource "aws_eip" "nat" {
 resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-igw"
   })
 }
@@ -70,7 +70,7 @@ resource "aws_nat_gateway" "main" {
 
   depends_on = [aws_internet_gateway.main]
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-nat"
   })
 }
@@ -78,7 +78,7 @@ resource "aws_nat_gateway" "main" {
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-public-route-table"
   })
 }
@@ -99,7 +99,7 @@ resource "aws_route_table_association" "public" {
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-private-route-table"
   })
 }
@@ -124,7 +124,7 @@ resource "aws_vpc_endpoint" "s3" {
 
   route_table_ids = [aws_route_table.private.id]
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.environment}-s3-endpoint"
   })
 }
@@ -136,7 +136,7 @@ resource "aws_security_group" "nlb" {
   description = "Security group for the Network Load Balancer"
   vpc_id      = aws_vpc.main.id
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.nlb_sg_name}-${var.environment}"
   })
 }
@@ -149,7 +149,7 @@ resource "aws_vpc_security_group_ingress_rule" "nlb_http" {
   ip_protocol       = "tcp"
   cidr_ipv4         = "0.0.0.0/0"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }
 
 resource "aws_vpc_security_group_ingress_rule" "nlb_https" {
@@ -160,7 +160,7 @@ resource "aws_vpc_security_group_ingress_rule" "nlb_https" {
   ip_protocol       = "tcp"
   cidr_ipv4         = "0.0.0.0/0"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_http" {
@@ -171,7 +171,7 @@ resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_http" {
   to_port                      = 8000
   ip_protocol                  = "tcp"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_https" {
@@ -182,7 +182,7 @@ resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_https" {
   to_port                      = 8443
   ip_protocol                  = "tcp"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }
 
 resource "aws_security_group" "eks_nodes" {
@@ -190,7 +190,7 @@ resource "aws_security_group" "eks_nodes" {
   description = "Security group for EKS worker nodes"
   vpc_id      = aws_vpc.main.id
 
-  tags = merge(var.tags, {
+  tags = merge(var.vpc_tags, {
     Name = "${var.eks_nodes_sg_name}-${var.environment}"
   })
 }
@@ -201,7 +201,7 @@ resource "aws_vpc_security_group_ingress_rule" "node_to_node" {
   referenced_security_group_id = aws_security_group.eks_nodes.id
   ip_protocol                  = "-1"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }
 
 resource "aws_vpc_security_group_egress_rule" "nodes_outbound" {
@@ -210,7 +210,7 @@ resource "aws_vpc_security_group_egress_rule" "nodes_outbound" {
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }
 
 resource "aws_vpc_security_group_ingress_rule" "nodes_from_nlb_http" {
@@ -221,7 +221,7 @@ resource "aws_vpc_security_group_ingress_rule" "nodes_from_nlb_http" {
   to_port                      = 8000
   ip_protocol                  = "tcp"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }
 
 resource "aws_vpc_security_group_ingress_rule" "nodes_from_nlb_https" {
@@ -232,5 +232,5 @@ resource "aws_vpc_security_group_ingress_rule" "nodes_from_nlb_https" {
   to_port                      = 8443
   ip_protocol                  = "tcp"
 
-  tags = var.tags
+  tags = var.vpc_tags
 }

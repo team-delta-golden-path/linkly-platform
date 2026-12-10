@@ -1,7 +1,7 @@
 name: Terraform PR
 
 # TEAMDELTA-19, TEAMDELTA-65: checks and plan on every infra PR. The logic lives in scripts/.
-# fmt, validate, tflint and checkov run at the same time. The plan only starts when all four pass.
+# fmt, validate, tflint and tfsec run at the same time. The plan only starts when all four pass.
 # See docs/pipeline.md.
 
 on:
@@ -75,8 +75,8 @@ jobs:
       - name: TFLint
         run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl" --format=compact --minimum-failure-severity=notice
 
-  checkov:
-    name: Checkov
+  tfsec:
+    name: tfSec
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,15 +84,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Checkov
-        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+      - name: tfsec
+        uses: aquasecurity/tfsec-action@b466648d6e39e7c75324f25d83891162a721f2d6 #v1.0.3
         with:
-          config_file: .checkov.yml
+          working_directory: terraform
+          additional_args: --minimum-severity HIGH
+          soft_fail: false
+
 
   # Plan for dev and prod, posted on the PR. Waits for every check above to pass.
   plan:
     name: Plan (${{ matrix.environment }})
-    needs: [fmt, validate, tflint, checkov]
+    needs: [fmt, validate, tflint, tfsec]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -143,7 +146,7 @@ jobs:
   summary:
     name: Terraform PR summary
     if: ${{ !cancelled() }}
-    needs: [fmt, validate, tflint, checkov, plan]
+    needs: [fmt, validate, tflint, tfsec, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -161,7 +164,7 @@ jobs:
           FMT: ${{ needs.fmt.result }}
           VALIDATE: ${{ needs.validate.result }}
           TFLINT: ${{ needs.tflint.result }}
-          CHECKOV: ${{ needs.checkov.result }}
+          TFSEC: ${{ needs.tfsec.result }}
           PLAN: ${{ needs.plan.result }}
         with:
           script: await require('./scripts/post-status-comment.js')({ github, context, core })
@@ -171,6 +174,6 @@ jobs:
           FMT: ${{ needs.fmt.result }}
           VALIDATE: ${{ needs.validate.result }}
           TFLINT: ${{ needs.tflint.result }}
-          CHECKOV: ${{ needs.checkov.result }}
+          TFSEC: ${{ needs.tfsec.result }}
           PLAN: ${{ needs.plan.result }}
         run: bash scripts/gate.sh summary

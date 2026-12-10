@@ -23,3 +23,5 @@ Add a row at the top of the table. Keep it to one line.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-06 (by 19:57) | Roman | `bootstrap`: GitHub OIDC provider, pipeline role and permissions boundary created | local + SSO | linkly-golden-path #22 | Ibrahim |
 | 2026-12-04 09:31 | Salem | `bootstrap`: Terraform state buckets `linkly-dev-tfstate` and `linkly-prod-tfstate` created, then state migrated to S3 | local + SSO, applied before the PR was reviewed | linkly-golden-path #18 (merged 2026-12-05) | Ibrahim |
+| 2026-12-09 14:43 | Ibrahim | `bootstrap`: `test-repo` added to the ECR push role trust for TEAMDELTA-66 testing (to be removed after) | local + SSO | linkly-platform #22 | Roman |
+| 2026-12-09 19:29 | Ibrahim | `bootstrap`: ECR push role (`github-actions-ecr-push`) trust limited to `main` only (`:*` → `:ref:refs/heads/main`), `linkly-golden-path` and `linkly-gitops` removed, leaving `linkly-service-template` and `test-repo` | local + SSO, applied before the PR was reviewed | linkly-platform #23 | not yet approved |

@@ -179,4 +179,3 @@ jobs:
           TRIVY: ${{ needs.trivy.result }}
           PLAN: ${{ needs.plan.result }}
         run: bash scripts/gate.sh summary
-##

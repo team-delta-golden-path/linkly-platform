@@ -71,9 +71,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: bash scripts/run-with-retry.sh "$RUNNER_TEMP/tflint-init.txt" tflint --init --config="$GITHUB_WORKSPACE/.tflint.hcl"
 
-      # TODO(missing: module version constraints): warnings do not block until the module owner adds them. Errors do.
+      # Notices and warnings fail too, so docs/terraform-standards.md is enforced.
       - name: TFLint
-        run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl" --format=compact --minimum-failure-severity=error
+        run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl" --format=compact --minimum-failure-severity=notice
 
   checkov:
     name: Checkov

@@ -1,3 +1,5 @@
 locals {
-  platform_log_group_arn = var.create_platform_log_group ? aws_cloudwatch_log_group.platform[0].arn : null
+  log_group_arns = {
+    for name, group in aws_cloudwatch_log_group.main : name => group.arn
+  }
 }

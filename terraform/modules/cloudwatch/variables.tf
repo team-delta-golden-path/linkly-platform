@@ -1,28 +1,9 @@
-variable "environment" {
-  type = string
+variable "log_groups" {
+  description = "Map of CloudWatch log group names to retention periods in days"
+  type        = map(number)
 }
 
-variable "dev_retention_days" {
-  type    = number
-  default = 3
-}
-
-variable "prod_retention_days" {
-  type    = number
-  default = 14
-}
-
-variable "platform_log_group_name" {
-  type    = string
-  default = "/linkly/platform"
-}
-
-variable "platform_retention_days" {
-  type    = number
-  default = 7
-}
-
-variable "create_platform_log_group" {
-  type    = bool
-  default = false
+variable "cloudwatch_tags" {
+  description = "Tags to apply to CloudWatch log groups"
+  type        = map(string)
 }

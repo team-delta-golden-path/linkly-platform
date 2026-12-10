@@ -1,7 +1,4 @@
-output "application_log_group_arn" {
-  value = aws_cloudwatch_log_group.application.arn
-}
-
-output "platform_log_group_arn" {
-  value = local.platform_log_group_arn
+output "log_group_arns" {
+  description = "Map of CloudWatch log group names to ARNs"
+  value       = local.log_group_arns
 }

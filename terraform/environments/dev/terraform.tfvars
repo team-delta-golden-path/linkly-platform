@@ -1,0 +1,10 @@
+environment      = "dev"
+vpc_cidr         = "10.1.0.0/16"
+public_az_count  = 1
+private_az_count = 2
+
+vpc_tags = {
+  Team       = "Platform"
+  Service    = "Networking"
+  CostCentre = "Platform"
+}

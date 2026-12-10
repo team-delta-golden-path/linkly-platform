@@ -1,19 +1,19 @@
 variable "environment" {
-  type        = string
+  type = string
 }
 
 variable "vpc_cidr" {
-  type        = string
+  type = string
 }
 
 variable "public_az_count" {
-  type        = number
+  type = number
 }
 
 variable "private_az_count" {
-  type        = number
+  type = number
 }
 
 variable "vpc_tags" {
-  type        = map(string)
+  type = map(string)
 }

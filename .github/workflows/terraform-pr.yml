@@ -1,7 +1,7 @@
 name: Terraform PR
 
 # TEAMDELTA-19, TEAMDELTA-65: checks and plan on every infra PR. The logic lives in scripts/.
-# fmt, validate, tflint and tfsec run at the same time. The plan only starts when all four pass.
+# fmt, validate, tflint and trivy run at the same time. The plan only starts when all four pass.
 # See docs/pipeline.md.
 
 on:
@@ -75,8 +75,8 @@ jobs:
       - name: TFLint
         run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl" --format=compact --minimum-failure-severity=notice
 
-  tfsec:
-    name: tfSec
+  Trivy:
+    name: Trivy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,18 +84,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: tfsec
-        uses: aquasecurity/tfsec-action@b466648d6e39e7c75324f25d83891162a721f2d6 #v1.0.3
+      - name: Trivy IaC Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 #v0.36.0
         with:
-          working_directory: terraform
-          additional_args: --minimum-severity HIGH
-          soft_fail: false
+          scan-type: config
+          scan-ref: terraform/
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: 1
 
 
   # Plan for dev and prod, posted on the PR. Waits for every check above to pass.
   plan:
     name: Plan (${{ matrix.environment }})
-    needs: [fmt, validate, tflint, tfsec]
+    needs: [fmt, validate, tflint, Trivy]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -146,7 +148,7 @@ jobs:
   summary:
     name: Terraform PR summary
     if: ${{ !cancelled() }}
-    needs: [fmt, validate, tflint, tfsec, plan]
+    needs: [fmt, validate, tflint, Trivy, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -164,7 +166,16 @@ jobs:
           FMT: ${{ needs.fmt.result }}
           VALIDATE: ${{ needs.validate.result }}
           TFLINT: ${{ needs.tflint.result }}
-          TFSEC: ${{ needs.tfsec.result }}
+          TRIVY: ${{ needs.trivy.result }}
           PLAN: ${{ needs.plan.result }}
         with:
           script: await require('./scripts/post-status-comment.js')({ github, context, core })
+        
+      - name: Pass or Fail
+        env:
+          FMT: ${{ needs.fmt.result }}
+          VALIDATE: ${{ needs.validate.result}}
+          TFLINT: ${{ needs.tflint.result }}
+          TRIVY: ${{ needs.trivy.result }}
+          PLAN: ${{ needs.plan.result }}
+        run: bash scripts/gate.sh summary

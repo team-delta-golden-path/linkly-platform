@@ -211,7 +211,7 @@ resource "aws_vpc_security_group_egress_rule" "nodes_outbound_https" {
   from_port         = 443
   to_port           = 443
   #trivy:ignore:AWS-0104 
-  cidr_ipv4         = "0.0.0.0/0" #Required to be open to the internet for access to github for gitops
+  cidr_ipv4 = "0.0.0.0/0" #Required to be open to the internet for access to github for gitops
 
   tags = var.vpc_tags
 }

@@ -6,5 +6,15 @@ cloudwatch_log_groups = {
 cloudwatch_tags = {
   Team       = "platform"
   Service    = "logging"
+}
+
+environment      = "prod"
+vpc_cidr         = "10.0.0.0/16"
+public_az_count  = 3
+private_az_count = 3
+
+vpc_tags = {
+  Team       = "platform"
+  Service    = "networking"
   CostCentre = "platform"
 }

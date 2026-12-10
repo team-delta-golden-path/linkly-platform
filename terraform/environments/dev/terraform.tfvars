@@ -3,7 +3,7 @@ cloudwatch_log_groups = {
 }
 
 cloudwatch_tags = {
-  Team       = "Platform"
-  Service    = "Logging"
-  CostCentre = "Platform"
+  Team       = "platform"
+  Service    = "logging"
+  CostCentre = "llatform"
 }

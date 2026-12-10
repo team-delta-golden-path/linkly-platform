@@ -24,6 +24,6 @@ variable "eks_nodes_sg_name" {
   default     = "linkly-eks-nodes-sg"
 }
 
-variable "tags" {
+variable "vpc_tags" {
   type        = map(string)
 }

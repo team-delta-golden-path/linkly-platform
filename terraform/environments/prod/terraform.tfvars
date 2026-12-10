@@ -4,7 +4,7 @@ public_az_count  = 3
 private_az_count = 3
 
 vpc_tags = {
-  Team       = "Platform"
-  Service    = "Networking"
-  CostCentre = "Platform"
+  Team       = "platform"
+  Service    = "networking"
+  CostCentre = "platform"
 }

@@ -204,11 +204,23 @@ resource "aws_vpc_security_group_ingress_rule" "node_to_node" {
   tags = var.vpc_tags
 }
 
-resource "aws_vpc_security_group_egress_rule" "nodes_outbound" {
-  description       = "Allow outbound traffic from EKS nodes"
+resource "aws_vpc_security_group_egress_rule" "nodes_outbound_https" {
+  description       = "Allow HTTPS outbound traffic from EKS nodes"
   security_group_id = aws_security_group.eks_nodes.id
-  ip_protocol       = "-1"
-  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  #trivy:ignore:AWS-0104 
+  cidr_ipv4         = "0.0.0.0/0" #Required to be open to the internet for access to github for gitops
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nodes_outbound_self" {
+  description                  = "Allow communication between EKS nodes"
+  security_group_id            = aws_security_group.eks_nodes.id
+  referenced_security_group_id = aws_security_group.eks_nodes.id
+  ip_protocol                  = "-1"
 
   tags = var.vpc_tags
 }

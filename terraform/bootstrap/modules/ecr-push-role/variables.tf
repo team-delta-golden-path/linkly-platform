@@ -1,25 +1,31 @@
 variable "github_org" {
-  type = string
+  description = "GitHub organisation name, used in the OIDC subject."
+  type        = string
 }
 
 variable "github_org_id" {
-  type = string
+  description = "GitHub organisation ID, used in the immutable OIDC subject."
+  type        = string
 }
 
 variable "github_repos" {
-  type = map(string)
+  description = "Repos allowed to push images, as repo name to repo ID."
+  type        = map(string)
 }
 
 variable "oidc_provider_arn" {
-  type = string
+  description = "ARN of the GitHub OIDC provider in IAM."
+  type        = string
 }
 
 variable "role_name" {
-  type    = string
-  default = "github-actions-ecr-push"
+  description = "Name of the ECR push role."
+  type        = string
+  default     = "github-actions-ecr-push"
 }
 
 variable "tags" {
-  type    = map(string)
-  default = {}
+  description = "Tags added to every resource this module creates."
+  type        = map(string)
+  default     = {}
 }

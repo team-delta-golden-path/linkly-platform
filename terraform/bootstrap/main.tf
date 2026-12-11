@@ -27,9 +27,7 @@ module "ecr_push_role" {
   oidc_provider_arn = module.github_oidc.oidc_provider_arn
 
   github_repos = {
-    "linkly-golden-path"      = "1482061104"
     "linkly-service-template" = "1482667202"
-    "linkly-gitops"           = "1482075264"
   }
 
   tags = {
@@ -37,5 +35,18 @@ module "ecr_push_role" {
     Service    = "platform"
     CostCentre = "platform"
     Component  = "identity"
+  }
+}
+
+module "ecr" {
+  source                = "./modules/ecr"
+  repository_names      = ["linkly-service-template"]
+  tagged_images_to_keep = 50
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "registry"
   }
 }

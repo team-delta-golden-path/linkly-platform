@@ -1,0 +1,34 @@
+variable "cloudwatch_log_groups" {
+  description = "CloudWatch log group names and retention periods"
+  type        = map(number)
+}
+
+variable "cloudwatch_tags" {
+  description = "Tags for CloudWatch resources"
+  type        = map(string)
+}
+
+variable "environment" {
+  description = "Deployment environment for the VPC and its associated resources."
+  type        = string
+}
+
+variable "vpc_cidr" {
+  description = "IPv4 CIDR block assigned to the VPC."
+  type        = string
+}
+
+variable "public_az_count" {
+  description = "Number of Availability Zones in which to create public subnets."
+  type        = number
+}
+
+variable "private_az_count" {
+  description = "Number of Availability Zones in which to create private subnets."
+  type        = number
+}
+
+variable "vpc_tags" {
+  description = "Map of tags applied to resources provisioned by the VPC module."
+  type        = map(string)
+}

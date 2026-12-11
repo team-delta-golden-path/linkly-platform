@@ -1,16 +1,8 @@
 #!/usr/bin/env bash
-# Pass/fail gates for the workflow. Usage: gate.sh checks|plan|summary
+# Pass/fail gates for the workflow. Usage: gate.sh plan|summary
 set -euo pipefail
 
 case "${1:-}" in
-  checks)
-    # Fails if fmt, validate, TFLint or Checkov did not succeed.
-    fail=0
-    for result in "${FMT:-}" "${VALIDATE:-}" "${TFLINT:-}" "${CHECKOV:-}"; do
-      [ "$result" = "success" ] || fail=1
-    done
-    exit "$fail"
-    ;;
   plan)
     # Exit code 0 (no changes) and 2 (changes) are both a good plan. Anything else failed.
     case "${CODE:-}" in
@@ -20,19 +12,18 @@ case "${1:-}" in
     exit 1
     ;;
   summary)
-    echo "checks: ${CHECKS:-}"
-    echo "plan:   ${PLAN:-}"
-    if [ "${CHECKS:-}" != "success" ]; then
-      echo "::error::The checks job did not pass."
-      exit 1
-    fi
-    if [ "${PLAN:-}" != "success" ]; then
-      echo "::error::A plan job did not pass."
-      exit 1
-    fi
+    # Every job must have succeeded. A skipped job (for example the plan after a failed check) counts as a failure.
+    fail=0
+    for job in FMT VALIDATE TFLINT TRIVY PLAN; do
+      result="${!job:-}"
+      echo "${job}: ${result}"
+      [ "$result" = "success" ] || fail=1
+    done
+    [ "$fail" -eq 0 ] || echo "::error::At least one job did not pass. See the table in the PR comment."
+    exit "$fail"
     ;;
   *)
-    echo "Usage: gate.sh checks|plan|summary" >&2
+    echo "Usage: gate.sh plan|summary" >&2
     exit 2
     ;;
 esac

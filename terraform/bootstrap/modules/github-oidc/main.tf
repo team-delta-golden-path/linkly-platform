@@ -1,14 +1,3 @@
-data "aws_caller_identity" "current" {}
-
-locals {
-  account_id          = data.aws_caller_identity.current.account_id
-  boundary_arn        = "arn:aws:iam::${local.account_id}:policy/${var.boundary_name}"
-  apply_subs          = [for repo, id in var.github_repos : "repo:${var.github_org}@${var.github_org_id}/${repo}@${id}:ref:refs/heads/main"]
-  plan_subs           = [for repo, id in var.github_repos : "repo:${var.github_org}@${var.github_org_id}/${repo}@${id}:pull_request"]
-  role_arn            = "arn:aws:iam::${local.account_id}:role/${var.role_name}"
-  pipeline_policy_arn = "arn:aws:iam::${local.account_id}:policy/${var.role_name}-permissions"
-}
-
 resource "aws_iam_openid_connect_provider" "github" {
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
@@ -28,6 +17,24 @@ resource "aws_iam_policy" "boundary" {
         Effect   = "Allow"
         Action   = var.allowed_services
         Resource = "*"
+      },
+      {
+        Sid      = "TerraformStateBucketAccess"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate"
+      },
+      {
+        Sid      = "TerraformStateObjectAccess"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*"
+      },
+      {
+        Sid      = "TerraformStateLockAccess"
+        Effect   = "Allow"
+        Action   = ["s3:DeleteObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*.tflock"
       },
       {
         Sid      = "AllowIam"
@@ -134,6 +141,24 @@ resource "aws_iam_policy" "pipeline" {
         Effect   = "Allow"
         Action   = var.allowed_services
         Resource = "*"
+      },
+      {
+        Sid      = "TerraformStateBucketAccess"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate"
+      },
+      {
+        Sid      = "TerraformStateObjectAccess"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*"
+      },
+      {
+        Sid      = "TerraformStateLockAccess"
+        Effect   = "Allow"
+        Action   = ["s3:DeleteObject"]
+        Resource = "arn:aws:s3:::linkly-*-tfstate/*.tflock"
       },
       {
         Effect   = "Allow"

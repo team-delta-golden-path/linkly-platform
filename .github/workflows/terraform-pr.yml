@@ -1,6 +1,8 @@
 name: Terraform PR
 
-# TEAMDELTA-19: checks and plan on every infra PR. The logic lives in scripts/.
+# TEAMDELTA-19, TEAMDELTA-65: checks and plan on every infra PR. The logic lives in scripts/.
+# fmt, validate, tflint and trivy run at the same time. The plan only starts when all four pass.
+# See docs/pipeline.md.
 
 on:
   pull_request:
@@ -17,16 +19,11 @@ env:
   TF_VERSION: "^1.10.0"
 
 jobs:
-  # Checks that need no AWS access.
-  checks:
-    name: Checks (fmt, validate, tflint, Checkov)
+  # Checks that need no AWS access. Each one fails on its own, so the red job is the one to open.
+  fmt:
+    name: Terraform fmt
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      fmt: ${{ steps.fmt.outcome }}
-      validate: ${{ steps.validate.outcome }}
-      tflint: ${{ steps.tflint.outcome }}
-      checkov: ${{ steps.checkov.outcome }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,45 +34,70 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
 
       - name: Terraform fmt
-        id: fmt
-        continue-on-error: true
         run: terraform fmt -check -recursive -diff terraform
 
+  validate:
+    name: Terraform validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
       - name: Terraform validate
-        id: validate
-        continue-on-error: true
         run: bash scripts/validate.sh
 
-      - name: Install TFLint
-        env:
-          TFLINT_VERSION: v0.64.0
-        run: bash scripts/install-tflint.sh
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: TFLint
-        id: tflint
-        continue-on-error: true
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.65.0
+
+      # Downloads the AWS rules from GitHub. The generic retry helper covers a temporary GitHub failure.
+      - name: Download the TFLint rules
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash scripts/lint.sh
+        run: bash scripts/run-with-retry.sh "$RUNNER_TEMP/tflint-init.txt" tflint --init --config="$GITHUB_WORKSPACE/.tflint.hcl"
 
-      - name: Checkov
-        id: checkov
-        continue-on-error: true
-        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+      # Notices and warnings fail too, so docs/terraform-standards.md is enforced.
+      - name: TFLint
+        run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl" --format=compact --minimum-failure-severity=notice
+
+  Trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          config_file: .checkov.yml
+          persist-credentials: false
 
-      - name: Fail if any check failed
-        env:
-          FMT: ${{ steps.fmt.outcome }}
-          VALIDATE: ${{ steps.validate.outcome }}
-          TFLINT: ${{ steps.tflint.outcome }}
-          CHECKOV: ${{ steps.checkov.outcome }}
-        run: bash scripts/gate.sh checks
+      - name: Trivy IaC Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 #v0.36.0
+        with:
+          scan-type: config
+          scan-ref: terraform/
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: 1
 
-  # Plan for dev and prod, posted on the PR.
+
+  # Plan for dev and prod, posted on the PR. Waits for every check above to pass.
   plan:
     name: Plan (${{ matrix.environment }})
+    needs: [fmt, validate, tflint, Trivy]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -93,7 +115,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: arn:aws:iam::113016737928:role/github-actions-pipeline-plan 
+          role-to-assume: arn:aws:iam::113016737928:role/github-actions-pipeline-plan
           aws-region: eu-west-2
 
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
@@ -122,15 +144,16 @@ jobs:
           ENVIRONMENT: ${{ matrix.environment }}
         run: bash scripts/gate.sh plan
 
-  # One status comment and one pass/fail result.
+  # One status comment and one pass/fail result. Runs even when a check failed.
   summary:
     name: Terraform PR summary
     if: ${{ !cancelled() }}
-    needs: [checks, plan]
+    needs: [fmt, validate, tflint, Trivy, plan]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -140,16 +163,19 @@ jobs:
       - name: Report on the PR
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
-          FMT: ${{ needs.checks.outputs.fmt }}
-          VALIDATE: ${{ needs.checks.outputs.validate }}
-          TFLINT: ${{ needs.checks.outputs.tflint }}
-          CHECKOV: ${{ needs.checks.outputs.checkov }}
-          PLAN_JOB: ${{ needs.plan.result }}
+          FMT: ${{ needs.fmt.result }}
+          VALIDATE: ${{ needs.validate.result }}
+          TFLINT: ${{ needs.tflint.result }}
+          TRIVY: ${{ needs.trivy.result }}
+          PLAN: ${{ needs.plan.result }}
         with:
           script: await require('./scripts/post-status-comment.js')({ github, context, core })
-
-      - name: Pass or fail
+        
+      - name: Pass or Fail
         env:
-          CHECKS: ${{ needs.checks.result }}
+          FMT: ${{ needs.fmt.result }}
+          VALIDATE: ${{ needs.validate.result}}
+          TFLINT: ${{ needs.tflint.result }}
+          TRIVY: ${{ needs.trivy.result }}
           PLAN: ${{ needs.plan.result }}
         run: bash scripts/gate.sh summary

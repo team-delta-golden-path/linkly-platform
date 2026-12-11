@@ -35,5 +35,5 @@ variable "vpc_tags" {
 
 variable "iam_tags" {
   description = "Map of tags applied to resources provisioned by the IAM module."
-  type = map(string)
+  type        = map(string)
 }

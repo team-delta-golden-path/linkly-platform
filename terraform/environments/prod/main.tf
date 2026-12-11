@@ -14,3 +14,8 @@ module "vpc" {
   private_az_count = var.private_az_count
   vpc_tags         = var.vpc_tags
 }
+
+module "iam" {
+  source   = "../../modules/iam"
+  iam_tags = var.iam_tags
+}

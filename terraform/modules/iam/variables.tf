@@ -1,32 +1,16 @@
-variable "environment" {
-  type = string
-}
-
-variable "create_shared_roles" {
-  type    = bool
-  default = false
-}
-
 variable "cluster_role_name" {
-  type    = string
-  default = "linkly-eks-cluster"
+  description = "Name of the EKS cluster IAM role"
+  type        = string
+  default     = "linkly-eks-cluster-role"
 }
 
 variable "eks_node_role_name" {
-  type    = string
-  default = "linkly-eks-node"
+  description = "Name of the EKS node IAM role"
+  type        = string
+  default     = "linkly-eks-node-role"
 }
 
-variable "eso_role_name" {
-  type    = string
-  default = "linkly-eso"
-}
-
-variable "cert_manager_role_name" {
-  type    = string
-  default = "linkly-cert-manager"
-}
-
-variable "route53_hosted_zone_id" {
-  type = string
+variable "iam_tags" {
+  description = "Tags to apply to IAM resources"
+  type        = map(string)
 }

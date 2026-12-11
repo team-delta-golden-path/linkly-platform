@@ -18,3 +18,10 @@ vpc_tags = {
   Service    = "networking"
   CostCentre = "platform"
 }
+
+iam_tags = {
+  Team       = "platform"
+  Service    = "platform"
+  CostCentre = "platform"
+  Component  = "iam"
+}

@@ -11,4 +11,7 @@ locals {
     "arn:aws:iam::aws:policy/AmazonEKSWorkerNodeMinimalPolicy",
     "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly"
   ])
+
+  cluster_role_name = "linkly-${var.environment}-eks-cluster-role"
+  node_role_name    = "linkly-${var.environment}-eks-node-role"
 }

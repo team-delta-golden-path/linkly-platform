@@ -16,6 +16,7 @@ module "vpc" {
 }
 
 module "iam" {
-  source   = "../../modules/iam"
-  iam_tags = var.iam_tags
+  source      = "../../modules/iam"
+  iam_tags    = var.iam_tags
+  environment = var.environment
 }

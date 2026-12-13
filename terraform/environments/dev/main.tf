@@ -15,6 +15,13 @@ module "vpc" {
   vpc_tags         = var.vpc_tags
 }
 
+module "iam" {
+  source = "../../modules/iam"
+
+  iam_tags    = var.iam_tags
+  environment = var.environment
+}
+
 module "nlb" {
   source = "../../modules/nlb"
 
@@ -24,3 +31,4 @@ module "nlb" {
   nlb_security_group_id = module.vpc.nlb_security_group_id
   nlb_tags              = var.nlb_tags
 }
+  

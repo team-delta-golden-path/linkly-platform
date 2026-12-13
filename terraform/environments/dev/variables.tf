@@ -33,6 +33,11 @@ variable "vpc_tags" {
   type        = map(string)
 }
 
+variable "iam_tags" {
+  description = "Map of tags applied to resources provisioned by the IAM module."
+  type        = map(string)
+}
+
 variable "nlb_tags" {
   description = "Map of tags applied to resources provisioned by the NLB module."
   type        = map(string)

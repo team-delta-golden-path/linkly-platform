@@ -16,11 +16,11 @@ module "vpc" {
 }
 
 module "iam" {
-  source      = "../../modules/iam"
-  
+  source = "../../modules/iam"
+
   iam_tags    = var.iam_tags
   environment = var.environment
-}  
+}
 
 module "nlb" {
   source = "../../modules/nlb"

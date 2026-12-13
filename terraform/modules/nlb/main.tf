@@ -1,0 +1,37 @@
+resource "aws_lb" "this" {
+  name               = "${var.environment}-nlb"
+  internal           = false
+  load_balancer_type = "network"
+  subnets            = var.public_subnet_ids
+  security_groups    = [var.nlb_security_group_id]
+
+  enable_cross_zone_load_balancing = true
+  enable_deletion_protection       = false
+
+  tags = var.nlb_tags
+}
+
+resource "aws_lb_target_group" "traefik" {
+  for_each = local.entrypoints
+
+  name        = "${var.environment}-traefik-${each.key}"
+  port        = each.value.target_port
+  protocol    = "TCP"
+  target_type = "ip"
+  vpc_id      = var.vpc_id
+
+  tags = var.nlb_tags
+}
+
+resource "aws_lb_listener" "traefik" {
+  for_each = local.entrypoints
+
+  load_balancer_arn = aws_lb.this.arn
+  port              = each.value.listener_port
+  protocol          = "TCP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.traefik[each.key].arn
+  }
+}

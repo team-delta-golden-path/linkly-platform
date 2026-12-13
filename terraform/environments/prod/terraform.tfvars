@@ -19,3 +19,10 @@ vpc_tags = {
   Service    = "networking"
   CostCentre = "platform"
 }
+
+nlb_tags = {
+  Team       = "platform"
+  Service    = "platform"
+  CostCentre = "platform"
+  Component  = "loadbalancer"
+}

@@ -26,3 +26,10 @@ iam_tags = {
   CostCentre = "platform"
   Component  = "iam"
 }
+
+nlb_tags = {
+  Team       = "platform"
+  Service    = "platform"
+  CostCentre = "platform"
+  Component  = "loadbalancer"
+}

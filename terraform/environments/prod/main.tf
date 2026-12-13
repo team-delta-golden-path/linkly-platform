@@ -17,5 +17,17 @@ module "vpc" {
 
 module "iam" {
   source   = "../../modules/iam"
+  
   iam_tags = var.iam_tags
+  environment = var.environment
+}  
+
+module "nlb" {
+  source = "../../modules/nlb"
+
+  environment           = var.environment
+  vpc_id                = module.vpc.vpc_id
+  public_subnet_ids     = module.vpc.public_subnet_ids
+  nlb_security_group_id = module.vpc.nlb_security_group_id
+  nlb_tags              = var.nlb_tags
 }

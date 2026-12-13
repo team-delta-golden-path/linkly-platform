@@ -14,3 +14,13 @@ module "vpc" {
   private_az_count = var.private_az_count
   vpc_tags         = var.vpc_tags
 }
+
+module "nlb" {
+  source = "../../modules/nlb"
+
+  environment           = var.environment
+  vpc_id                = module.vpc.vpc_id
+  public_subnet_ids     = module.vpc.public_subnet_ids
+  nlb_security_group_id = module.vpc.nlb_security_group_id
+  nlb_tags              = var.nlb_tags
+}

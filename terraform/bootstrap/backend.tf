@@ -1,6 +1,6 @@
 terraform {
   backend "s3" {
-    bucket       = "linkly-prod-tfstate"
+    bucket       = "linkly-idp-prod"
     key          = "bootstrap/terraform.tfstate"
     region       = "eu-west-2"
     encrypt      = true

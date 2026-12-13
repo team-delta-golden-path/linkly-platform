@@ -4,9 +4,10 @@ module "s3" {
 }
 
 module "github_oidc" {
-  source        = "./modules/github-oidc"
-  github_org    = "team-delta-golden-path"
-  github_org_id = "362832112"
+  source            = "./modules/github-oidc"
+  github_org        = "team-delta-golden-path"
+  github_org_id     = "362832112"
+  state_bucket_arns = module.s3.state_bucket_arns
 
   github_repos = {
     "linkly-platform" = "1483654082"

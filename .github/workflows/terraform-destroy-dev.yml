@@ -40,16 +40,10 @@ jobs:
           echo "Type destroy-dev to run this workflow"
           exit 1
 
-      - name: Check the account variable is set
-        if: vars.AWS_ACCOUNT_ID == ''
-        run: |
-          echo "The AWS_ACCOUNT_ID repository variable is not set"
-          exit 1
-
       - name: Log in to AWS
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/github-actions-pipeline
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
           aws-region: eu-west-2
 
       - name: Set up Terraform

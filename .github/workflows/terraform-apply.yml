@@ -19,7 +19,6 @@ env:
   TF_VERSION: "^1.10.0"
 
 jobs:
-  # Applies dev. Skips if a newer commit exists or nothing is built there, otherwise plans and applies the saved plan.
   apply-dev:
     name: Apply (dev)
     runs-on: ubuntu-latest
@@ -31,12 +30,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # downloads this repo's code onto the machine
 
       - name: Check this is the latest commit
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/apply.sh latest dev
+      # skips the later steps if a newer commit has landed on main, so an old re-run cannot undo newer changes
 
       - name: Log in to AWS
         if: steps.latest.outputs.latest == 'true'
@@ -44,6 +45,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
           aws-region: eu-west-2
+      # logs in to AWS with the apply role through OIDC, with no stored keys
 
       - name: Set up Terraform
         if: steps.latest.outputs.latest == 'true'
@@ -51,29 +53,34 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
+      # installs Terraform at the version set in TF_VERSION
 
       - name: Terraform init
         if: steps.latest.outputs.latest == 'true'
         run: bash scripts/apply.sh init dev
+      # connects to the state in S3, retrying temporary failures
 
       - name: Check the environment has resources
         id: state
         if: steps.latest.outputs.latest == 'true'
         run: bash scripts/apply.sh state dev
+      # skips plan and apply if nothing is built there, but a manual run always builds
 
       - name: Terraform plan
         id: plan
         if: steps.state.outputs.build == 'true'
         run: bash scripts/apply.sh plan dev
+      # plans, saves the plan to a file and records whether it has changes
 
       - name: Terraform apply
         if: steps.plan.outputs.changes == 'true'
         run: bash scripts/apply.sh apply dev
+      # applies that same saved plan, only if it has changes
 
-  # Same as dev, but only starts once the dev job has succeeded.
   apply-prod:
     name: Apply (prod)
     needs: [apply-dev]
+    # starts only after the dev job has succeeded
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -83,12 +90,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # downloads this repo's code onto the machine
 
       - name: Check this is the latest commit
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/apply.sh latest prod
+      # skips the later steps if a newer commit has landed on main, so an old re-run cannot undo newer changes
 
       - name: Log in to AWS
         if: steps.latest.outputs.latest == 'true'
@@ -96,6 +105,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
           aws-region: eu-west-2
+      # logs in to AWS with the apply role through OIDC, with no stored keys
 
       - name: Set up Terraform
         if: steps.latest.outputs.latest == 'true'
@@ -103,30 +113,35 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
+      # installs Terraform at the version set in TF_VERSION
 
       - name: Terraform init
         if: steps.latest.outputs.latest == 'true'
         run: bash scripts/apply.sh init prod
+      # connects to the state in S3, retrying temporary failures
 
       - name: Check the environment has resources
         id: state
         if: steps.latest.outputs.latest == 'true'
         run: bash scripts/apply.sh state prod
+      # skips plan and apply if nothing is built there, but a manual run always builds
 
       - name: Terraform plan
         id: plan
         if: steps.state.outputs.build == 'true'
         run: bash scripts/apply.sh plan prod
+      # plans, saves the plan to a file and records whether it has changes
 
       - name: Terraform apply
         if: steps.plan.outputs.changes == 'true'
         run: bash scripts/apply.sh apply prod
+      # applies that same saved plan, only if it has changes
 
-  # Posts one comment on the merged PR with the result and log link for each environment, even after a failure.
   summary:
     name: Terraform apply summary
     needs: [apply-dev, apply-prod]
     if: ${{ !cancelled() }}
+    # runs even after a failure, so the merged PR always gets a result
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -137,8 +152,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # downloads this repo's code onto the machine
 
       - name: Report on the merged PR
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: await require('./scripts/post-apply-comment.js')({ github, context, core })
+      # posts one comment on the merged PR with the result and log link for each environment, but not on a manual run

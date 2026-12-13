@@ -1,5 +1,5 @@
 resource "aws_lb" "this" {
-  name               = "${var.environment}-nlb"
+  name = "${var.environment}-nlb"
   # trivy:ignore:AWS-0053 Public by design: internet-facing entry point to Traefik (Gateway API). Exposure limited by the NLB security group (80/443 only).
   internal           = false
   load_balancer_type = "network"

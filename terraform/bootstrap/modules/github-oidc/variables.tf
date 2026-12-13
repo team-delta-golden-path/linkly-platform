@@ -87,3 +87,8 @@ variable "iam_actions" {
     "iam:TagOpenIDConnectProvider"
   ]
 }
+
+variable "state_bucket_arns" {
+  description = "ARNs for the S3 Buckets containing the Terraform State"
+  type        = list(string)
+}

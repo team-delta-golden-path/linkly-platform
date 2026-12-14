@@ -29,3 +29,16 @@ After `pre-commit install`, the checks run on every `git commit`. If a check fix
 | terraform_trivy | Security scan of the Terraform (HIGH and CRITICAL) |
 | actionlint | Checks workflow files for errors |
 | gitleaks | Blocks secrets like AWS keys and tokens |
+
+
+## Check nothing is running
+
+Lists billable resources still running in eu-west-2 (NAT gateways, Elastic IPs, load balancers, EKS clusters, EC2) with their environment and uptime. Run it after a destroy, or any time to check spend.
+
+GitHub: Actions → **Check nothing is running** → Run workflow (from main). The list shows on the run's summary page. The run fails if anything is still running.
+
+Locally:
+
+    AWS_PROFILE=<your-profile> bash scripts/check-running.sh
+
+Uses the read-only plan role and never deletes anything. To check another resource type, add a function and one line to `CHECKS` in `scripts/check-running.sh`.

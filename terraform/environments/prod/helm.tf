@@ -18,6 +18,17 @@ resource "helm_release" "traefik" {
       }
     }
 
+    gateway = {
+      name = "traefik-gateway"
+      listeners = {
+        web = {
+          namespacePolicy = {
+            from = "All"
+          }
+        }
+      }
+    }
+
     extraObjects = [
       {
         apiVersion = "eks.amazonaws.com/v1"

@@ -76,7 +76,8 @@ access_entries = {
   github_actions_plan = {
     principal_arn = "arn:aws:iam::338598051212:role/github-actions-pipeline-plan"
     policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
-    access_scope  = "cluster"
+    access_scope  = "namespace"
+    namespaces    = ["traefik"]
   }
 }
 

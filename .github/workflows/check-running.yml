@@ -1,0 +1,30 @@
+name: Check nothing is running
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Lists billable resources still running in eu-west-2 on the job summary, and fails if it finds any.
+  check:
+    name: Check nothing is running
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to AWS with the read-only role
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline-plan
+          aws-region: eu-west-2
+
+      - name: Check for running resources
+        run: bash scripts/check-running.sh

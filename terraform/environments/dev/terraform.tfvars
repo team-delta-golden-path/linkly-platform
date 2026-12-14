@@ -28,8 +28,9 @@ iam_tags = {
 
 nlb_tags = {
   Team       = "platform"
-  Service    = "loadbalancer"
+  Service    = "platform"
   CostCentre = "platform"
+  Component  = "loadbalancer"
 }
 
 domain_name = "delta.tm-ibrahimali.com"

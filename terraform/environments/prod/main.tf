@@ -33,6 +33,7 @@ module "nlb" {
   public_subnet_ids     = module.vpc.public_subnet_ids
   nlb_security_group_id = module.vpc.nlb_security_group_id
   nlb_tags              = var.nlb_tags
+  cluster_name          = module.eks.cluster_name
 }
 
 module "eks" {

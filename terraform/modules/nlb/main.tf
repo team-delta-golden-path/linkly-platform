@@ -21,7 +21,7 @@ resource "aws_lb_target_group" "traefik" {
   target_type = "ip"
   vpc_id      = var.vpc_id
 
-  tags = var.nlb_tags
+  tags = merge(var.nlb_tags, local.cluster_tag)
 }
 
 resource "aws_lb_listener" "traefik" {
@@ -35,4 +35,6 @@ resource "aws_lb_listener" "traefik" {
     type             = "forward"
     target_group_arn = aws_lb_target_group.traefik[each.key].arn
   }
+
+  tags = var.nlb_tags
 }

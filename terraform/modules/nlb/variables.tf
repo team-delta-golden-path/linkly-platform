@@ -22,3 +22,9 @@ variable "nlb_tags" {
   description = "Map of tags applied to resources provisioned by the NLB module."
   type        = map(string)
 }
+
+variable "cluster_name" {
+  description = "Name of the EKS cluster, used to tag target groups for TargetGroupBinding."
+  type        = string
+  default     = null
+}

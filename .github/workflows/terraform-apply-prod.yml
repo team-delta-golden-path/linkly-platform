@@ -1,0 +1,107 @@
+name: Terraform apply (prod)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "^1.10.0"
+
+jobs:
+  # Applied by hand once dev has been checked. Plans prod from main and applies that saved plan.
+  apply-prod:
+    name: Apply (prod)
+    # runs only on main, so a run from any other branch shows as skipped
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    outputs:
+      dev_sha: ${{ steps.devfirst.outputs.dev_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # downloads this repo's code onto the machine
+
+      - name: Check this is the latest commit
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/apply.sh latest prod
+      # skips the later steps if a newer commit has landed on main, so an old re-run cannot undo newer changes
+
+      - name: Check dev has this code
+        id: devfirst
+        if: steps.latest.outputs.latest == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/apply.sh dev-first prod
+      # stops unless the latest dev apply succeeded and no Terraform code has changed since it
+
+      - name: Log in to AWS
+        if: steps.latest.outputs.latest == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+      # logs in to AWS with the apply role through OIDC, with no stored keys
+
+      - name: Set up Terraform
+        if: steps.latest.outputs.latest == 'true'
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      # installs Terraform at the version set in TF_VERSION
+
+      - name: Terraform init
+        if: steps.latest.outputs.latest == 'true'
+        run: bash scripts/apply.sh init prod
+      # connects to the state in S3, retrying temporary failures
+
+      - name: Terraform plan
+        id: plan
+        if: steps.latest.outputs.latest == 'true'
+        run: bash scripts/apply.sh plan prod
+      # plans, saves the plan to a file and records whether it has changes
+
+      - name: Terraform apply
+        if: steps.plan.outputs.changes == 'true'
+        run: bash scripts/apply.sh apply prod
+      # applies that same saved plan, only if it has changes
+
+  summary:
+    name: Terraform apply summary
+    needs: [apply-prod]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    # runs even after a failure, so the PR always gets a result
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # downloads this repo's code onto the machine
+
+      - name: Report on the merged PR
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          APPLY_ENV: prod
+          APPLY_SHA: ${{ needs.apply-prod.outputs.dev_sha }}
+        with:
+          script: await require('./scripts/post-apply-comment.js')({ github, context, core })
+      # posts the prod result on the PR whose code dev has just verified

@@ -1,3 +1,5 @@
+# EKS 1.28+ provides default envelope encryption for all Kubernetes API data using an AWS-owned KMS key.
+#trivy:ignore:AWS-0039
 resource "aws_eks_cluster" "main" {
   name     = var.cluster_name
   role_arn = var.cluster_role_arn

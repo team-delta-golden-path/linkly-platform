@@ -1,39 +1,55 @@
 # Apply pipeline
 
-When a PR that changes `terraform/` is merged to `main`, this pipeline applies it to AWS. Nobody runs `terraform apply` from a laptop. The PR checks and plan (see `terraform-pr.yml`) happen before the merge. This pipeline does the apply after it.
+There are two apply workflows. Dev applies on its own after a merge. Prod is applied by a platform engineer, by hand, once dev has been checked. Nobody runs `terraform apply` from a laptop. The PR checks and plan (see `terraform-pr.yml`) happen before the merge.
 
-The files are `.github/workflows/terraform-apply.yml`, `scripts/apply.sh` and `scripts/post-apply-comment.js`.
+The files are `.github/workflows/terraform-apply-dev.yml`, `.github/workflows/terraform-apply-prod.yml`, `scripts/apply.sh` and `scripts/post-apply-comment.js`.
 
-## What happens on a merge
+## How a change reaches AWS
 
-The workflow has two jobs that do the work, dev first and then prod. Prod only starts if the dev job succeeded.
+When you add something, for example an S3 bucket, write it in both `terraform/environments/dev` and `terraform/environments/prod` in the same PR.
+
+1. Open the PR. The plan checks run and show what would change in dev and prod.
+2. After approval and merge, **Terraform apply (dev)** starts on its own and applies dev. It comments on the merged PR with the result.
+3. Check dev. If you are happy, open **Actions**, then **Terraform apply (prod)**, then **Run workflow**, and choose `main`.
+4. Prod runs the same steps as dev and comments on the same PR.
+
+The PR checks are not run again after the merge. The ruleset on `main` already needs "Terraform PR summary" to pass and the branch to be up to date, so what is on `main` is what was reviewed.
+
+## The steps in each workflow
 
 | Step | What it does |
 | --- | --- |
 | Check this is the latest commit | Stops if a newer commit has landed on `main` |
+| Check dev has this code (prod only) | Stops unless dev has been applied with this code. See below |
 | Log in to AWS | Uses the `github-actions-pipeline` role through OIDC, with no stored keys |
 | Terraform init | Connects to the state in S3. Retried if AWS or GitHub has a temporary problem |
-| Check the environment has resources | Stops if nothing is built in this environment |
 | Terraform plan | Saves the plan to a file and writes it in the run summary |
 | Terraform apply | Applies that same saved plan file. Skipped if the plan has no changes |
 
-A last job posts one comment on the merged PR with the result and a log link for each environment.
+A last job posts one comment on the merged PR with the result and a log link.
 
-The PR checks are not run again. The ruleset on `main` already needs "Terraform PR summary" to pass and the branch to be up to date, so what is on `main` is what was reviewed.
+Each environment has its own code and its own state, so each one applies only what is different in its own folder.
 
-## Dev and prod build separately
-
-Each environment has its own code and its own state, so each one builds or skips on its own.
-
-Example: dev and prod each already have an S3 bucket. A PR adds security groups to prod only. After the merge, dev finds no changes and builds nothing. Prod plans the security groups, applies them, and the comment shows "applied".
-
-The only links between them:
-
-- Prod starts only after the dev job succeeds. Skipping because dev is empty counts as success.
-- A failed dev job stops prod from starting.
-- A run for an old commit skips both.
+Example: dev and prod each already have an S3 bucket. A PR adds security groups to prod only. After the merge, dev finds no changes and applies nothing. After you start the prod workflow, it plans the security groups, applies them, and the comment shows "applied".
 
 ## Why each safeguard is there
+
+### Prod only gets code that dev has had
+
+Starting the prod workflow applies whatever `main` is at that moment. Without a check, a second PR could merge while you are looking at dev, and prod would get both changes when only the first was ever checked.
+
+The "Check dev has this code" step stops that. It finds the latest run of **Terraform apply (dev)** and checks two things:
+
+- That run finished and succeeded. If dev failed, was cancelled, is still running, or has never run, prod stops.
+- No Terraform code (anything under `terraform/` apart from bootstrap) has changed between the commit that dev was applied from and the commit prod is running for. If it has, dev has not had it yet and prod stops.
+
+A merge that only changes docs does not block prod. The check looks at Terraform files, not at every commit.
+
+When the check passes, the run summary says which commit dev was applied from, and the PR comment goes on that commit's PR.
+
+### Both workflows only run from `main`
+
+GitHub cannot hide other branches from the **Run workflow** dropdown. So the dev and prod jobs both have `if: github.ref == 'refs/heads/main'`, and a manual run from any other branch shows as skipped and does nothing. The AWS role also only trusts `main`, and the first script step checks the branch too.
 
 ### It applies the saved plan
 
@@ -42,6 +58,8 @@ The plan is saved to a file and then applied. AWS gets exactly what that plan sh
 ### One apply at a time
 
 Merges can land close together. Terraform keeps a record of what it has built (the state) and puts a lock on it while it works. If two applies ran together, they would fight over that record. A queue (`concurrency`) makes the second one wait. GitHub keeps only one waiting run, and a newer one replaces an older one. That is fine, because every run applies all of `main`, so nothing is lost.
+
+The dev workflow, the prod workflow and the "Terraform destroy (dev)" workflow share one queue, so none of them can overlap.
 
 ### Old runs are skipped (the stale check)
 
@@ -55,33 +73,23 @@ Example:
 
 To stop this, the first step of each job asks GitHub for the latest commit on `main` and compares it with the commit the run is for. If they differ, nothing is applied and the run says why.
 
-The question is asked inside each job, not in a separate job. "Re-run failed jobs" only re-runs the jobs that failed and reuses the old result of the ones that passed. A separate check job would keep its Monday answer ("latest") and be skipped on Wednesday. Asking inside the job means it is asked again every time.
+The question is asked inside the job, not in a separate job. "Re-run failed jobs" only re-runs the jobs that failed and reuses the old result of the ones that passed. A separate check job would keep its Monday answer ("latest") and be skipped on Wednesday. Asking inside the job means it is asked again every time.
 
-### What "empty" means
+### Every run applies what `main` describes
 
-We tear dev down between sessions to save money. If a merge landed while dev is down, `main` would still describe everything, including EKS and NAT gateways, and the pipeline would rebuild it. So after init, a merge checks the environment's state, which is the record of what is built in AWS. If the state is empty, that environment is skipped.
+Each run plans its environment from the code on `main` and applies the difference. If nothing changed, the plan is empty and nothing is applied. If something is missing in AWS that `main` describes, the plan creates it.
 
-"Empty" means nothing is built, not that the code is empty. The pipeline cannot tell "this is the first resource, build it" from "we tore this down on purpose". Both look the same: the code has resources and the state is empty. So it does not guess. A person starting a manual run is the signal to build.
-
-This means the first resource in an empty environment needs one manual run. After that, something is built, and merges apply on their own until the next teardown.
+This means a merge rebuilds dev if it has been torn down. If dev was destroyed with the "Terraform destroy (dev)" workflow, the next merge that changes `terraform/` plans everything for dev again, including EKS and NAT gateways, and applies it. There is no check that stops this. Prod is not affected, because prod never applies on a merge.
 
 ### The job stops after 50 minutes
 
 The AWS login lasts 1 hour and cannot be renewed. If a job ran longer, the login could run out in the middle of an apply. A 50-minute limit makes the job end first.
 
-## Run it by hand
+## Run dev by hand
 
-Use this to bring an environment back up, or to apply everything waiting on `main`.
+**Terraform apply (dev)** can also be started from the Actions tab on `main`. It works the same as a merge: it plans dev from `main` and applies whatever is different. Use it to bring dev back after the destroy workflow, or to apply `main` on demand. A manual dev run does not post a PR comment. Read the results in the run summary.
 
-1. If bootstrap was torn down, apply it first by hand with SSO. The pipeline cannot do this, because it needs the role that bootstrap creates. See `terraform/bootstrap/README.md`.
-2. In GitHub, open **Actions**, then **Terraform apply**, then **Run workflow**, and choose `main`.
-3. A manual run ignores the empty check, so it builds everything `main` describes. It does not post a PR comment. Read the results in the run summary.
-
-A manual run is the "yes, build it" signal. A merge has to guess whether you want an empty environment built, but a person clicking "Run workflow" can only mean "build it now".
-
-Once the state has resources in it, merges apply on their own again.
-
-A manual run only works on `main`. The AWS role does not trust any other branch.
+If bootstrap was torn down, apply it first by hand with SSO. The pipeline cannot do this, because it needs the role that bootstrap creates. See `terraform/bootstrap/README.md`.
 
 ## When a run fails
 
@@ -90,6 +98,7 @@ AWS may be partly changed. Terraform keeps what it created, and there is no auto
 | What you see | What to do |
 | --- | --- |
 | The AWS login failed | Check that the apply role exists and that bootstrap is up |
+| "Check dev has this code" failed (prod) | Read the run summary. Fix or wait for dev, check it, then run prod again |
 | Init or plan failed with a timeout or rate limit | Use "Re-run failed jobs" |
 | Apply failed with a timeout or rate limit | Use "Re-run failed jobs". It plans again and carries on |
 | Apply failed with another error | Read the error in the run summary and fix it with a new reviewed PR |
@@ -97,11 +106,13 @@ AWS may be partly changed. Terraform keeps what it created, and there is no auto
 
 A re-run is safe on an old run. If a newer commit has landed on `main`, it skips itself.
 
+If dev fails, prod is blocked until dev has been applied successfully with the same code, so the fix goes through dev first.
+
 ## Clear a stuck state lock
 
 A lock gets stuck only if a run is killed before Terraform can release it, for example by a timeout. The next run then fails with "Error acquiring the state lock".
 
-1. **Check no apply is running.** In GitHub, open **Actions**, then **Terraform apply**, and look for runs that are In progress or Queued. Clearing a lock during a live apply could let two things write the state at once.
+1. **Check no apply is running.** In GitHub, open **Actions** and look at **Terraform apply (dev)**, **Terraform apply (prod)** and **Terraform destroy (dev)** for runs that are In progress or Queued. Clearing a lock during a live apply could let two things write the state at once.
 2. **Check the lock is old.** Open the failed run's log. The error shows the lock ID, who holds it and when it was created. If it was created longer ago than the 50-minute job limit, the run that held it is gone.
 3. **Remove the lock.** Log in with SSO, then run the following for the environment with the problem (use `prod` for prod):
 
@@ -119,18 +130,20 @@ If a re-run says a resource "already exists", the run died after AWS created it 
 
 ## The comment on the merged PR
 
+Dev and prod each post their own comment on the PR, so one does not overwrite the other.
+
 | Result | Meaning |
 | --- | --- |
 | applied | The plan had changes and they were applied |
 | no changes to apply | The plan found nothing to change |
-| skipped, nothing is built there | The environment's state is empty, so it was not rebuilt |
 | **FAILED** at (step) | That step failed. See the log and "When a run fails" |
-| did not run | An earlier environment failed, so this one never started |
+| did not run | The job never started |
 
-A run for an old commit posts nothing, so it cannot overwrite the comment from the run that was current.
+The dev comment ends with a reminder to check dev and then run prod. A run for an old commit posts nothing, so it cannot overwrite the comment from the run that was current.
 
 ## Do not change
 
 - Do not add `environment:` to an apply job. It changes the OIDC subject and AWS would refuse the login.
 - Keep the job timeout under 1 hour, the length of the AWS login.
+- Keep the `if: github.ref == 'refs/heads/main'` on the dev and prod jobs.
 - Bootstrap is never applied by this pipeline. It is applied by hand with SSO and recorded in `docs/infra-changelog.md`.

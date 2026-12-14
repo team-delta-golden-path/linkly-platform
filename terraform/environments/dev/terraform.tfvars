@@ -33,3 +33,5 @@ nlb_tags = {
 }
 
 domain_name = "delta.tm-ibrahimali.com"
+
+permissions_boundary_arn = "arn:aws:iam::338598051212:policy/pipeline-permissions-boundary"

@@ -47,3 +47,8 @@ variable "domain_name" {
   description = "Platform domain. Every service gets <service>.<domain_name>"
   type        = string
 }
+
+variable "permissions_boundary_arn" {
+  description = "ARN of the permissions boundary the pipeline requires on every role it creates"
+  type        = string
+}

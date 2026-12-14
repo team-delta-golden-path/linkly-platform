@@ -73,3 +73,5 @@ eks_tags = {
   CostCentre = "platform"
   Component  = "compute"
 }
+
+permissions_boundary_arn = "arn:aws:iam::338598051212:policy/pipeline-permissions-boundary"

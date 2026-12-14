@@ -11,5 +11,8 @@ locals {
 
   public_subnet_ids  = [for subnet in aws_subnet.public : subnet.id]
   private_subnet_ids = [for subnet in aws_subnet.private : subnet.id]
+
+  nlb_egress_rules = var.environment == "prod" ? toset(["traefik"]) : toset([])
+
 }
 

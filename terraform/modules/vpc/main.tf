@@ -164,7 +164,8 @@ resource "aws_vpc_security_group_ingress_rule" "nlb_https" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_http" {
-  for_each                     = local.nlb_egress_rules
+  for_each = local.nlb_egress_rules
+
   description                  = "Allow outbound traffic to Traefik HTTP entrypoint"
   security_group_id            = aws_security_group.nlb.id
   referenced_security_group_id = var.cluster_security_group_id
@@ -176,10 +177,37 @@ resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_http" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_https" {
-  for_each                     = local.nlb_egress_rules
+  for_each = local.nlb_egress_rules
+
   description                  = "Allow outbound traffic to Traefik HTTPS entrypoint"
   security_group_id            = aws_security_group.nlb.id
   referenced_security_group_id = var.cluster_security_group_id
+  from_port                    = 8443
+  to_port                      = 8443
+  ip_protocol                  = "tcp"
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_ingress_rule" "cluster_from_nlb_http" {
+  for_each = local.nlb_egress_rules
+
+  description                  = "Allow NLB traffic to Traefik HTTP entrypoint"
+  security_group_id            = var.cluster_security_group_id
+  referenced_security_group_id = aws_security_group.nlb.id
+  from_port                    = 8000
+  to_port                      = 8000
+  ip_protocol                  = "tcp"
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_ingress_rule" "cluster_from_nlb_https" {
+  for_each = local.nlb_egress_rules
+
+  description                  = "Allow NLB traffic to Traefik HTTPS entrypoint"
+  security_group_id            = var.cluster_security_group_id
+  referenced_security_group_id = aws_security_group.nlb.id
   from_port                    = 8443
   to_port                      = 8443
   ip_protocol                  = "tcp"

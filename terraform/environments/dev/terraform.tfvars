@@ -1,7 +1,7 @@
 cloudwatch_log_groups = {
   "/linkly/dev/application" = 3
 }
-environment = "dev"
+
 cloudwatch_tags = {
   Team       = "platform"
   Service    = "logging"

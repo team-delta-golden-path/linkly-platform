@@ -65,3 +65,9 @@ variable "eks_tags" {
   description = "Tags to apply to EKS resources"
   type        = map(string)
 }
+
+variable "log_retention_in_days" {
+  description = "Retention period for EKS control plane logs in days"
+  type        = number
+  default     = 7
+}

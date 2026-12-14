@@ -6,7 +6,6 @@ resource "aws_eks_cluster" "main" {
   version  = var.cluster_version
 
   bootstrap_self_managed_addons = false
-  deletion_protection           = true
 
   access_config {
     authentication_mode                         = "API"
@@ -70,3 +69,9 @@ resource "aws_eks_access_policy_association" "main" {
   }
 }
 
+resource "aws_cloudwatch_log_group" "eks" {
+  name              = "/aws/eks/${var.cluster_name}/cluster"
+  retention_in_days = var.log_retention_in_days
+
+  tags = var.eks_tags
+}

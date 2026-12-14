@@ -26,4 +26,5 @@ variable "nlb_tags" {
 variable "cluster_name" {
   description = "Name of the EKS cluster, used to tag target groups for TargetGroupBinding."
   type        = string
+  default     = null
 }

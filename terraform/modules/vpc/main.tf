@@ -164,6 +164,7 @@ resource "aws_vpc_security_group_ingress_rule" "nlb_https" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_http" {
+  count                        = local.nlb_egress_rule_count
   description                  = "Allow outbound traffic to Traefik HTTP entrypoint"
   security_group_id            = aws_security_group.nlb.id
   referenced_security_group_id = var.cluster_security_group_id
@@ -175,6 +176,7 @@ resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_http" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "nlb_to_traefik_https" {
+  count                        = local.nlb_egress_rule_count
   description                  = "Allow outbound traffic to Traefik HTTPS entrypoint"
   security_group_id            = aws_security_group.nlb.id
   referenced_security_group_id = var.cluster_security_group_id

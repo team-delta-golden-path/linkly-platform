@@ -39,3 +39,9 @@ variable "cluster_security_group_id" {
   description = "ID of the EKS-managed cluster security group"
   type        = string
 }
+
+variable "cluster_security_group_id" {
+  description = "Security group ID of the EKS cluster"
+  type        = string
+  default     = null
+}

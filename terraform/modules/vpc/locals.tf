@@ -11,5 +11,10 @@ locals {
 
   public_subnet_ids  = [for subnet in aws_subnet.public : subnet.id]
   private_subnet_ids = [for subnet in aws_subnet.private : subnet.id]
+
+  is_prod = var.environment == "prod"
+
+  nlb_egress_rule_count = local.is_prod ? 1 : 0
+
 }
 

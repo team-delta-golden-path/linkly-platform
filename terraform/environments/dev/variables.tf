@@ -42,3 +42,8 @@ variable "nlb_tags" {
   description = "Map of tags applied to resources provisioned by the NLB module."
   type        = map(string)
 }
+
+variable "domain_name" {
+  description = "Platform domain. Every service gets <service>.<domain_name>"
+  type        = string
+}

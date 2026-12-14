@@ -33,3 +33,5 @@ nlb_tags = {
   CostCentre = "platform"
   Component  = "loadbalancer"
 }
+
+domain_name = "delta.tm-ibrahimali.com"

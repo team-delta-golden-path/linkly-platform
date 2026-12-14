@@ -18,8 +18,9 @@ module "vpc" {
 module "iam" {
   source = "../../modules/iam"
 
-  iam_tags    = var.iam_tags
-  environment = var.environment
+  iam_tags         = var.iam_tags
+  environment      = var.environment
+  route53_zone_arn = data.aws_route53_zone.platform.arn
 }
 
 module "nlb" {

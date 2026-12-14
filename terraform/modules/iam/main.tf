@@ -25,3 +25,22 @@ resource "aws_iam_role_policy_attachment" "eks_node" {
   role       = aws_iam_role.eks_node.name
   policy_arn = each.value
 }
+
+resource "aws_iam_role" "cert_manager" {
+  name               = local.cert_manager_role_name
+  assume_role_policy = data.aws_iam_policy_document.cert_manager_trust.json
+
+  tags = var.iam_tags
+}
+
+resource "aws_iam_policy" "cert_manager" {
+  name   = local.cert_manager_policy_name
+  policy = data.aws_iam_policy_document.cert_manager_dns.json
+
+  tags = var.iam_tags
+}
+
+resource "aws_iam_role_policy_attachment" "cert_manager" {
+  role       = aws_iam_role.cert_manager.name
+  policy_arn = aws_iam_policy.cert_manager.arn
+}

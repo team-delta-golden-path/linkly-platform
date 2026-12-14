@@ -34,3 +34,9 @@ variable "vpc_tags" {
   description = "Map of tags applied to resources provisioned by the VPC module."
   type        = map(string)
 }
+
+variable "cluster_security_group_id" {
+  description = "Security group ID of the EKS cluster"
+  type        = string
+  default     = null
+}

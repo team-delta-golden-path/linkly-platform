@@ -45,7 +45,7 @@ resource "aws_eks_cluster" "main" {
 
   tags = var.eks_tags
 
-  depends_on = [ aws_cloudwatch_log_group.eks ]
+  depends_on = [aws_cloudwatch_log_group.eks]
 }
 
 resource "aws_eks_access_entry" "main" {

@@ -51,3 +51,16 @@ module "ecr" {
     Component  = "registry"
   }
 }
+
+module "route53" {
+  source             = "./modules/route53"
+  zone_name          = "delta.tm-ibrahimali.com"
+  parent_domain_name = "tm-ibrahimali.com"
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "dns"
+  }
+}

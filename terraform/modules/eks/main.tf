@@ -44,6 +44,8 @@ resource "aws_eks_cluster" "main" {
   enabled_cluster_log_types = var.enabled_cluster_log_types
 
   tags = var.eks_tags
+
+  depends_on = [ aws_cloudwatch_log_group.eks ]
 }
 
 resource "aws_eks_access_entry" "main" {

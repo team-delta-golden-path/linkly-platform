@@ -42,3 +42,19 @@ variable "nlb_tags" {
   description = "Map of tags applied to resources provisioned by the NLB module."
   type        = map(string)
 }
+
+variable "access_entries" {
+  description = "IAM principals and their associated EKS access policies"
+
+  type = map(object({
+    principal_arn = string
+    policy_arn    = string
+    access_scope  = string
+    namespaces    = optional(list(string))
+  }))
+}
+
+variable "eks_tags" {
+  description = "Tags to apply to EKS resources"
+  type        = map(string)
+}

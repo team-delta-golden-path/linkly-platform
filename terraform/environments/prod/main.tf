@@ -31,3 +31,15 @@ module "nlb" {
   nlb_security_group_id = module.vpc.nlb_security_group_id
   nlb_tags              = var.nlb_tags
 }
+
+module "eks" {
+  source = "../../modules/eks"
+
+  cluster_role_arn   = module.iam.cluster_role_arn
+  node_role_arn      = module.iam.node_role_arn
+  private_subnet_ids = module.vpc.private_subnet_ids
+  access_entries     = var.access_entries
+  eks_tags           = var.eks_tags
+
+  depends_on = [module.iam]
+}

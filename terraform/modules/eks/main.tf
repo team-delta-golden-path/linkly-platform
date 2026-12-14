@@ -1,0 +1,70 @@
+resource "aws_eks_cluster" "main" {
+  name     = var.cluster_name
+  role_arn = var.cluster_role_arn
+  version  = var.cluster_version
+
+  bootstrap_self_managed_addons = false
+  deletion_protection           = true
+
+  access_config {
+    authentication_mode                         = "API"
+    bootstrap_cluster_creator_admin_permissions = false
+  }
+
+  vpc_config {
+    subnet_ids              = var.private_subnet_ids
+    endpoint_private_access = true
+    endpoint_public_access  = var.endpoint_public_access
+    public_access_cidrs     = var.public_access_cidrs
+  }
+
+  compute_config {
+    enabled       = true
+    node_pools    = var.node_pools
+    node_role_arn = var.node_role_arn
+  }
+
+  kubernetes_network_config {
+    elastic_load_balancing {
+      enabled = true
+    }
+  }
+
+  storage_config {
+    block_storage {
+      enabled = true
+    }
+  }
+
+  upgrade_policy {
+    support_type = "STANDARD"
+  }
+
+  enabled_cluster_log_types = var.enabled_cluster_log_types
+
+  tags = var.eks_tags
+}
+
+resource "aws_eks_access_entry" "main" {
+  for_each = var.access_entries
+
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = each.value.principal_arn
+  type          = "STANDARD"
+
+  tags = var.eks_tags
+}
+
+resource "aws_eks_access_policy_association" "main" {
+  for_each = var.access_entries
+
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = aws_eks_access_entry.main[each.key].principal_arn
+  policy_arn    = each.value.policy_arn
+
+  access_scope {
+    type       = each.value.access_scope
+    namespaces = each.value.namespaces
+  }
+}
+

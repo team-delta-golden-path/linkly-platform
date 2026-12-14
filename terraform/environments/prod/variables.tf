@@ -46,4 +46,18 @@ variable "nlb_tags" {
 variable "domain_name" {
   description = "Platform domain. Every service gets <service>.<domain_name>"
   type        = string
+variable "access_entries" {
+  description = "IAM principals and their associated EKS access policies"
+
+  type = map(object({
+    principal_arn = string
+    policy_arn    = string
+    access_scope  = string
+    namespaces    = optional(list(string))
+  }))
+}
+
+variable "eks_tags" {
+  description = "Tags to apply to EKS resources"
+  type        = map(string)
 }

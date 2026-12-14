@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Usage: apply.sh latest|init|state|plan|apply ENVIRONMENT (dev or prod)
+# Usage: apply.sh latest|dev-first|init|plan|apply ENVIRONMENT (dev or prod)
 # TEAMDELTA-40. Runs one stage of the apply. Unlike plan.sh this FAILS LOUDLY: a real exit code on error,
 # and the Terraform error is copied into the job summary so nobody has to scroll the log.
 #   latest - is this run for the newest commit on main? Writes latest=true|false. Asked at the start of every job
 #            attempt, so a re-run of an old run cannot apply old code over newer changes
+#   dev-first - prod only. Stops unless the latest dev apply succeeded and no Terraform code has changed since it.
+#            Writes dev_sha=<the commit dev was applied from>
 #   init  - terraform init, retried only for temporary errors
-#   state - on a merge, is anything built in this environment? Writes build=true|false. A manual run always builds
 #   plan  - saves the plan to a file and writes changes=true|false to GITHUB_OUTPUT
 #   apply - applies exactly that saved plan file. Never retried: a failed apply is fixed by a person
 set -uo pipefail
@@ -16,7 +17,7 @@ env="${2:-}"
 case "$env" in
   dev | prod) ;;
   *)
-    echo "Usage: apply.sh latest|init|state|plan|apply dev|prod" >&2
+    echo "Usage: apply.sh latest|dev-first|init|plan|apply dev|prod" >&2
     exit 2
     ;;
 esac
@@ -74,37 +75,57 @@ case "$stage" in
     fi
     ;;
 
+  dev-first)
+    if [ "$env" != "prod" ]; then
+      echo "::error::dev-first only applies to prod."
+      exit 2
+    fi
+    repo="${GITHUB_REPOSITORY:-}"
+    # Stops the run and tells the engineer what to do about it.
+    block() {
+      echo "::error::Not applying prod. $1"
+      {
+        echo "### Blocked (prod)"
+        echo
+        echo "$1"
+        echo
+        echo "$2"
+      } >> "$summary"
+      exit 1
+    }
+
+    latest_dev=$(gh api "repos/$repo/actions/workflows/terraform-apply-dev.yml/runs?branch=main&per_page=1" \
+      --jq '.workflow_runs[0] // empty | [.status, (.conclusion // "none"), .head_sha, .html_url] | @tsv') || {
+      echo "::error::Could not read the dev apply runs."
+      exit 1
+    }
+    [ -n "$latest_dev" ] || block "The dev apply has not run yet, so dev has not had this code." "Merge to main (or run Terraform apply (dev)) and check dev first."
+    IFS=$'\t' read -r dev_status dev_conclusion dev_sha dev_url <<< "$latest_dev"
+
+    [ "$dev_status" = "completed" ] || block "The latest dev apply is still running ($dev_url)." "Wait for it to finish, check dev, then run this again."
+    [ "$dev_conclusion" = "success" ] || block "The latest dev apply did not succeed (it ended as $dev_conclusion, $dev_url)." "Fix dev first. Prod only gets code that dev has had."
+
+    # Any Terraform code that changed after the commit dev was applied from has not been through dev yet.
+    compare=$(mktemp)
+    gh api --paginate "repos/$repo/compare/$dev_sha...${GITHUB_SHA:-}?per_page=100" --jq '.files[].filename' > "$compare" || {
+      echo "::error::Could not compare $dev_sha with ${GITHUB_SHA:-unknown}."
+      exit 1
+    }
+    changed=$(grep -E '^terraform/' "$compare" | grep -v -E '^terraform/bootstrap/' | head -n 5)
+    [ -z "$changed" ] || block "Terraform code has changed since dev was last applied (from ${dev_sha:0:7}). For example: $(echo "$changed" | head -n 1)" "Wait for the dev apply of the latest merge, check dev, then run this again."
+
+    echo "dev_sha=$dev_sha" >> "$output"
+    {
+      echo "### Dev check passed (prod)"
+      echo
+      echo "Dev was applied successfully from \`${dev_sha:0:7}\` ($dev_url) and no Terraform code has changed since."
+    } >> "$summary"
+    ;;
+
   init)
     bash scripts/run-with-retry.sh "$tmp/init-$env.txt" terraform -chdir="$dir" init -input=false
     code=$?
     [ "$code" -eq 0 ] || fail init "$tmp/init-$env.txt" "$code"
-    ;;
-
-  state)
-    if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
-      echo "build=true" >> "$output"
-      exit 0
-    fi
-    terraform -chdir="$dir" state list > "$tmp/state-$env.txt" 2>&1
-    code=$?
-    if [ "$code" -eq 0 ]; then
-      count=$(grep -c . "$tmp/state-$env.txt" || true)
-    elif grep -q 'No state file was found' "$tmp/state-$env.txt"; then
-      count=0
-    else
-      fail "state check" "$tmp/state-$env.txt" "$code"
-    fi
-    if [ "$count" -gt 0 ]; then
-      echo "build=true" >> "$output"
-    else
-      echo "build=false" >> "$output"
-      echo "::notice::Skipping $env. Nothing is built there, so a merge does not rebuild it. Run this workflow by hand to build it."
-      {
-        echo "### Skipped ($env)"
-        echo
-        echo "Nothing is built in $env (its Terraform state is empty), so a merge does not rebuild it. Run this workflow by hand on main to build it."
-      } >> "$summary"
-    fi
     ;;
 
   plan)
@@ -149,7 +170,7 @@ case "$stage" in
     ;;
 
   *)
-    echo "Usage: apply.sh latest|init|state|plan|apply dev|prod" >&2
+    echo "Usage: apply.sh latest|dev-first|init|plan|apply dev|prod" >&2
     exit 2
     ;;
 esac

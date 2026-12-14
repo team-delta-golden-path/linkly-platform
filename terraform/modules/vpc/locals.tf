@@ -14,7 +14,7 @@ locals {
 
   is_prod = var.environment == "prod"
 
-  nlb_egress_rule_count = local.is_prod ? 1 : 0
+  nlb_egress_rules = var.environment == "prod" ? toset(["traefik"]) : toset([])
 
 }
 

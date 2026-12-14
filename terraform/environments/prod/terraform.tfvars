@@ -34,6 +34,7 @@ nlb_tags = {
   Component  = "loadbalancer"
 }
 
+domain_name = "delta.tm-ibrahimali.com"
 access_entries = {
   mosalem = {
     principal_arn = "arn:aws:iam::338598051212:user/MoSalem"
@@ -72,3 +73,5 @@ eks_tags = {
   CostCentre = "platform"
   Component  = "compute"
 }
+
+permissions_boundary_arn = "arn:aws:iam::338598051212:policy/pipeline-permissions-boundary"

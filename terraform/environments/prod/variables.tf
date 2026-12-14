@@ -43,6 +43,11 @@ variable "nlb_tags" {
   type        = map(string)
 }
 
+variable "domain_name" {
+  description = "Platform domain. Every service gets <service>.<domain_name>"
+  type        = string
+}
+
 variable "access_entries" {
   description = "IAM principals and their associated EKS access policies"
 
@@ -57,4 +62,9 @@ variable "access_entries" {
 variable "eks_tags" {
   description = "Tags to apply to EKS resources"
   type        = map(string)
+}
+
+variable "permissions_boundary_arn" {
+  description = "ARN of the permissions boundary the pipeline requires on every role it creates"
+  type        = string
 }

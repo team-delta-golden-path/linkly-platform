@@ -35,6 +35,7 @@ nlb_tags = {
 }
 
 domain_name = "delta.tm-ibrahimali.com"
+
 access_entries = {
   mosalem = {
     principal_arn = "arn:aws:iam::338598051212:user/MoSalem"
@@ -63,6 +64,18 @@ access_entries = {
   ibrahim = {
     principal_arn = "arn:aws:iam::338598051212:user/Ibrahim"
     policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+
+  github_actions_apply = {
+    principal_arn = "arn:aws:iam::338598051212:role/github-actions-pipeline"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+
+  github_actions_plan = {
+    principal_arn = "arn:aws:iam::338598051212:role/github-actions-pipeline-plan"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
     access_scope  = "cluster"
   }
 }

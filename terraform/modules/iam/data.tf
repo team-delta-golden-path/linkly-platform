@@ -27,7 +27,7 @@ data "aws_iam_policy_document" "eks_node_trust" {
   }
 }
 
-data "aws_iam_policy_document" "cert_manager_trust" {
+data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     effect = "Allow"
 
@@ -83,5 +83,43 @@ data "aws_iam_policy_document" "cert_manager_dns" {
 
     actions   = ["route53:ListHostedZonesByName"]
     resources = ["*"]
+  }
+}
+
+data "aws_iam_policy_document" "external_secrets" {
+  statement {
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+    resources = ["arn:aws:secretsmanager:*:*:secret:linkly/${var.environment}/platform/*"]
+  }
+}
+
+data "aws_iam_policy_document" "fluent_bit" {
+  statement {
+    effect = "Allow"
+    actions = [
+      "logs:CreateLogGroup",
+      "logs:PutRetentionPolicy",
+      "logs:DescribeLogStreams",
+      "logs:CreateLogStream",
+      "logs:PutLogEvents"
+    ]
+    # The trailing * also covers each log group's streams
+    resources = ["arn:aws:logs:*:*:log-group:/linkly/${var.environment}/*"]
+  }
+}
+
+# trivy:ignore:AWS-0057 ecr:GetAuthorizationToken does not support resource-level permissions. Image reads are limited to ECR repositories.
+data "aws_iam_policy_document" "kyverno" {
+  statement {
+    effect    = "Allow"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    effect    = "Allow"
+    actions   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:DescribeImages"]
+    resources = ["arn:aws:ecr:*:*:repository/*"]
   }
 }

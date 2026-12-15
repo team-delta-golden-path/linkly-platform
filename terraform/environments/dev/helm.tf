@@ -1,0 +1,132 @@
+resource "helm_release" "traefik" {
+  name       = "traefik"
+  repository = "https://traefik.github.io/charts"
+  chart      = "traefik"
+  version    = "43.2.0"
+
+  create_namespace = true
+  namespace        = "traefik"
+
+  values = [yamlencode({
+    service = {
+      type = "ClusterIP"
+    }
+
+    providers = {
+      kubernetesGateway = {
+        enabled = true
+      }
+    }
+
+    gateway = {
+      name = "traefik-gateway"
+      listeners = {
+        web = {
+          namespacePolicy = {
+            from = "All"
+          }
+        }
+      }
+    }
+
+    extraObjects = [
+      {
+        apiVersion = "eks.amazonaws.com/v1"
+        kind       = "TargetGroupBinding"
+        metadata = {
+          name      = "traefik-websecure"
+          namespace = "traefik"
+        }
+        spec = {
+          serviceRef = {
+            name = "traefik"
+            port = 443
+          }
+          targetGroupARN = module.nlb.target_group_arns["websecure"]
+          targetType     = "ip"
+        }
+      },
+      {
+        apiVersion = "eks.amazonaws.com/v1"
+        kind       = "TargetGroupBinding"
+        metadata = {
+          name      = "traefik-web"
+          namespace = "traefik"
+        }
+        spec = {
+          serviceRef = {
+            name = "traefik"
+            port = 80
+          }
+          targetGroupARN = module.nlb.target_group_arns["web"]
+          targetType     = "ip"
+        }
+      },
+    ]
+  })]
+}
+
+
+# ---------------------------------------------------------------------------
+# Argo CD (TEAMDELTA-51)
+# ---------------------------------------------------------------------------
+
+# Install 1: Argo CD. Repo access is added separately, through External Secrets (ADR-0009).
+resource "helm_release" "argocd" {
+  name       = "argocd"
+  repository = "https://argoproj.github.io/argo-helm"
+  chart      = "argo-cd"
+  version    = "10.20.9"
+
+  create_namespace = true
+  namespace        = "argocd"
+
+  values = [yamlencode({
+    # Dex is for single sign-on and notifications are for Slack or email. We use neither.
+    dex           = { enabled = false }
+    notifications = { enabled = false }
+
+    # No public address: reach the UI by port-forward only.
+    server = {
+      service = {
+        type = "ClusterIP"
+      }
+    }
+
+  })]
+}
+
+# Install 2: the services fence. It must come after Argo CD, because Helm
+# cannot create an AppProject in the same install as the CRDs that define it.
+resource "helm_release" "argocd_apps" {
+  name       = "argocd-apps"
+  repository = "https://argoproj.github.io/argo-helm"
+  chart      = "argocd-apps"
+  version    = "2.0.10"
+
+  namespace = "argocd"
+
+  values = [yamlencode({
+    projects = {
+      services = {
+        namespace   = "argocd"
+        description = "Linkly services, dev namespaces only"
+
+        # Apps may only read from this repo.
+        sourceRepos = ["https://github.com/team-delta-golden-path/linkly-gitops.git"]
+
+        # Apps may only deploy to these namespaces, in this cluster.
+        destinations = [
+          { server = "https://kubernetes.default.svc", namespace = "*-dev" },
+        ]
+
+        # The only cluster-wide thing apps may create: their own namespace.
+        clusterResourceWhitelist = [
+          { group = "", kind = "Namespace", name = "*-dev" },
+        ]
+      }
+    }
+  })]
+
+  depends_on = [helm_release.argocd]
+}

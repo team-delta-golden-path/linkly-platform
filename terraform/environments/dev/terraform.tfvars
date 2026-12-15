@@ -69,6 +69,19 @@ access_entries = {
     policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
     access_scope  = "cluster"
   }
+
+  github_actions_apply = {
+    principal_arn = "arn:aws:iam::338598051212:role/github-actions-pipeline"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+
+  github_actions_plan = {
+    principal_arn = "arn:aws:iam::338598051212:role/github-actions-pipeline-plan"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
+    access_scope  = "namespace"
+    namespaces    = ["traefik"]
+  }
 }
 
 eks_tags = {

@@ -43,7 +43,8 @@ variable "allowed_services" {
     "kms:*",
     "secretsmanager:*",
     "ssm:*",
-    "sts:*"
+    "sts:*",
+    "eks-auth:AssumeRoleForPodIdentity"
   ]
 }
 

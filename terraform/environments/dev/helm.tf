@@ -71,16 +71,6 @@ resource "helm_release" "traefik" {
 # Argo CD (TEAMDELTA-51)
 # ---------------------------------------------------------------------------
 
-# GitHub App credentials, created once by hand in Secrets Manager.
-# JSON keys: app_id, installation_id, private_key.
-data "aws_secretsmanager_secret_version" "argocd_github_app" {
-  secret_id = "linkly/argocd-github-app"
-}
-
-locals {
-  argocd_github_app = jsondecode(data.aws_secretsmanager_secret_version.argocd_github_app.secret_string)
-}
-
 # Install 1: Argo CD, plus the key it uses to read linkly-gitops.
 resource "helm_release" "argocd" {
   name       = "argocd"

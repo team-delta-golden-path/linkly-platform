@@ -223,3 +223,37 @@ resource "aws_iam_role_policy" "plan_state_lock" {
     ]
   })
 }
+
+######### read-only role for the check-running workflow
+
+resource "aws_iam_role" "check_running" {
+  name                 = "linkly-check-running"
+  permissions_boundary = aws_iam_policy.boundary.arn
+  tags                 = var.tags
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Federated = aws_iam_openid_connect_provider.github.arn
+        }
+        Action = "sts:AssumeRoleWithWebIdentity"
+        Condition = {
+          StringEquals = {
+            "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          }
+          StringLike = {
+            "token.actions.githubusercontent.com:sub" = local.apply_subs
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "check_running_read_only" {
+  role       = aws_iam_role.check_running.name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}

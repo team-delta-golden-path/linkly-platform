@@ -17,3 +17,8 @@ output "plan_role_arn" {
   description = "ARN of the read-only plan role for pull requests."
   value       = aws_iam_role.plan.arn
 }
+
+output "check_running_role_arn" {
+  description = "ARN of the read-only role used by the check-running workflow."
+  value       = aws_iam_role.check_running.arn
+}

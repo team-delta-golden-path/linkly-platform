@@ -53,11 +53,10 @@ resource "helm_release" "traefik" {
 
   values = [yamlencode({
     deployment = {
-      replicas = 3
+      replicas = 1
     }
     podDisruptionBudget = {
-      enabled        = true
-      maxUnavailable = 1
+      enabled = false
     }
 
     service = {

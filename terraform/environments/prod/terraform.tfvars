@@ -36,7 +36,7 @@ nlb_tags = {
 
 domain_name = "delta.tm-ibrahimali.com"
 
-cluster_name = "linkly-eks-dev"
+cluster_name = "linkly-eks-prod"
 
 access_entries = {
   mosalem = {

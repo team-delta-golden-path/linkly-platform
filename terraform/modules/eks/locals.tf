@@ -16,5 +16,9 @@ locals {
       namespace       = "kyverno"
       service_account = "kyverno-admission-controller"
     }
+    external-dns = {
+      namespace       = "external-dns"
+      service_account = "external-dns"
+    }
   }
 }

@@ -123,3 +123,22 @@ data "aws_iam_policy_document" "kyverno" {
     resources = ["arn:aws:ecr:*:*:repository/*"]
   }
 }
+
+# trivy:ignore:AWS-0057 ListHostedZones does not support resource-level permissions. Record changes are limited to the platform zone.
+data "aws_iam_policy_document" "external_dns" {
+  statement {
+    effect = "Allow"
+    actions = [
+      "route53:ChangeResourceRecordSets",
+      "route53:ListResourceRecordSets",
+      "route53:ListTagsForResources"
+    ]
+    resources = [var.route53_zone_arn]
+  }
+
+  statement {
+    effect    = "Allow"
+    actions   = ["route53:ListHostedZones"]
+    resources = ["*"]
+  }
+}

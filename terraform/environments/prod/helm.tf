@@ -1,3 +1,5 @@
+# Envoy's chart v1.8.3 installs the kubernetes-sigs/gateway-api v1.5.1 standard-install CRDs.
+# Upgrade it on purpose: check that the new Gateway API version works with Traefik first.
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
   repository       = "oci://docker.io/envoyproxy"
@@ -35,6 +37,8 @@ resource "helm_release" "cert_manager" {
     serviceAccount = {
       name = "cert-manager"
     }
+    # The ACME account key is stored in certs, which the plan role can't read
+    clusterResourceNamespace = "certs"
   })]
 }
 
@@ -92,7 +96,8 @@ resource "helm_release" "traefik" {
           protocol = "HTTPS"
           mode     = "Terminate"
           certificateRefs = [{
-            name = "wildcard-tls"
+            name      = "wildcard-tls"
+            namespace = "certs" # allowed by the ReferenceGrant below
           }]
           namespacePolicy = {
             from = "All"
@@ -102,6 +107,35 @@ resource "helm_release" "traefik" {
     }
 
     extraObjects = [
+      # Holds the wildcard Secret and the ACME account key. The plan role is never given this namespace.
+      {
+        apiVersion = "v1"
+        kind       = "Namespace"
+        metadata = {
+          name = "certs"
+        }
+      },
+      # Lets the Traefik Gateway use the wildcard Secret from certs
+      {
+        apiVersion = "gateway.networking.k8s.io/v1"
+        kind       = "ReferenceGrant"
+        metadata = {
+          name      = "traefik-gateway-wildcard"
+          namespace = "certs"
+        }
+        spec = {
+          from = [{
+            group     = "gateway.networking.k8s.io"
+            kind      = "Gateway"
+            namespace = "traefik"
+          }]
+          to = [{
+            group = ""
+            kind  = "Secret"
+            name  = "wildcard-tls"
+          }]
+        }
+      },
       {
         apiVersion = "eks.amazonaws.com/v1"
         kind       = "TargetGroupBinding"
@@ -166,7 +200,7 @@ resource "helm_release" "traefik" {
         kind       = "Certificate"
         metadata = {
           name      = "wildcard"
-          namespace = "traefik"
+          namespace = "certs"
         }
         spec = {
           secretName = "wildcard-tls"
@@ -174,7 +208,7 @@ resource "helm_release" "traefik" {
             kind = "ClusterIssuer"
             name = "letsencrypt-staging"
           }
-          dnsNames = ["*.${var.environment}.${var.domain_name}"] # *.dev.delta.tm-ibrahimali.com
+          dnsNames = ["*.${var.environment}.${var.domain_name}"] # *.prod.delta.tm-ibrahimali.com
         }
       },
     ]

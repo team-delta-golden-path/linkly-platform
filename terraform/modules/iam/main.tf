@@ -28,22 +28,28 @@ resource "aws_iam_role_policy_attachment" "eks_node" {
   policy_arn = each.value
 }
 
-resource "aws_iam_role" "cert_manager" {
-  name                 = local.cert_manager_role_name
-  assume_role_policy   = data.aws_iam_policy_document.cert_manager_trust.json
+resource "aws_iam_role" "addon" {
+  for_each = local.addon_policies
+
+  name                 = "linkly-${var.environment}-${each.key}-role"
+  assume_role_policy   = data.aws_iam_policy_document.pod_identity_trust.json
   permissions_boundary = var.permissions_boundary_arn
 
   tags = var.iam_tags
 }
 
-resource "aws_iam_policy" "cert_manager" {
-  name   = local.cert_manager_policy_name
-  policy = data.aws_iam_policy_document.cert_manager_dns.json
+resource "aws_iam_policy" "addon" {
+  for_each = local.addon_policies
+
+  name   = "linkly-${var.environment}-${each.key}-policy"
+  policy = each.value
 
   tags = var.iam_tags
 }
 
-resource "aws_iam_role_policy_attachment" "cert_manager" {
-  role       = aws_iam_role.cert_manager.name
-  policy_arn = aws_iam_policy.cert_manager.arn
+resource "aws_iam_role_policy_attachment" "addon" {
+  for_each = local.addon_policies
+
+  role       = aws_iam_role.addon[each.key].name
+  policy_arn = aws_iam_policy.addon[each.key].arn
 }

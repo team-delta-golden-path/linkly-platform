@@ -8,7 +8,7 @@ output "node_role_arn" {
   value       = aws_iam_role.eks_node.arn
 }
 
-output "cert_manager_role_arn" {
-  description = "ARN of the cert-manager IAM role, for its EKS Pod Identity association"
-  value       = aws_iam_role.cert_manager.arn
+output "addon_role_arns" {
+  description = "Add-on IAM role ARNs by name (cert-manager, external-secrets, fluent-bit, kyverno), for their EKS Pod Identity associations"
+  value       = { for name, role in aws_iam_role.addon : name => role.arn }
 }

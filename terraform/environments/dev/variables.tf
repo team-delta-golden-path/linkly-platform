@@ -52,3 +52,24 @@ variable "permissions_boundary_arn" {
   description = "ARN of the permissions boundary the pipeline requires on every role it creates"
   type        = string
 }
+
+variable "cluster_name" {
+  description = "Name of the EKS cluster. Must differ from prod because both share one AWS account"
+  type        = string
+}
+
+variable "access_entries" {
+  description = "IAM principals and their associated EKS access policies"
+
+  type = map(object({
+    principal_arn = string
+    policy_arn    = string
+    access_scope  = string
+    namespaces    = optional(list(string))
+  }))
+}
+
+variable "eks_tags" {
+  description = "Tags to apply to EKS resources"
+  type        = map(string)
+}

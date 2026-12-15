@@ -8,11 +8,12 @@ module "cloudwatch" {
 module "vpc" {
   source = "../../modules/vpc"
 
-  environment      = var.environment
-  vpc_cidr         = var.vpc_cidr
-  public_az_count  = var.public_az_count
-  private_az_count = var.private_az_count
-  vpc_tags         = var.vpc_tags
+  environment               = var.environment
+  vpc_cidr                  = var.vpc_cidr
+  public_az_count           = var.public_az_count
+  private_az_count          = var.private_az_count
+  vpc_tags                  = var.vpc_tags
+  cluster_security_group_id = module.eks.cluster_security_group_id
 }
 
 module "iam" {
@@ -32,5 +33,25 @@ module "nlb" {
   public_subnet_ids     = module.vpc.public_subnet_ids
   nlb_security_group_id = module.vpc.nlb_security_group_id
   nlb_tags              = var.nlb_tags
+  cluster_name          = module.eks.cluster_name
+}
+
+module "eks" {
+  source = "../../modules/eks"
+
+  cluster_name       = var.cluster_name
+  cluster_role_arn   = module.iam.cluster_role_arn
+  node_role_arn      = module.iam.node_role_arn
+  private_subnet_ids = module.vpc.private_subnet_ids
+  access_entries     = var.access_entries
+  eks_tags           = var.eks_tags
+
+  # Public so GitHub-hosted runners can reach the API for Helm installs (TEAMDELTA-88).
+  # Every request still needs AWS sign-in and an EKS access entry.
+  # GitHub's runner addresses change too often to list, so any address is allowed.
+  endpoint_public_access = true
+  public_access_cidrs    = ["0.0.0.0/0"]
+
+  depends_on = [module.iam]
 }
   

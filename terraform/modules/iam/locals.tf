@@ -21,5 +21,6 @@ locals {
     external-secrets = data.aws_iam_policy_document.external_secrets.json
     fluent-bit       = data.aws_iam_policy_document.fluent_bit.json
     kyverno          = data.aws_iam_policy_document.kyverno.json
+    external-dns     = data.aws_iam_policy_document.external_dns.json
   }
 }

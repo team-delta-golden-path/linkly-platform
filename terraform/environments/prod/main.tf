@@ -55,4 +55,34 @@ module "eks" {
 
   depends_on = [module.iam]
 }
-#
+
+#test demo for /modules/service-identity
+module "demo_svc_identity" {
+  source = "../../modules/service-identity"
+
+  service                  = "demo-svc"
+  environment              = "dev"
+  cluster_name             = module.eks.cluster_name
+  permissions_boundary_arn = var.permissions_boundary_arn
+
+  tags = {
+    Team       = "platform"
+    Service    = "demo-svc"
+    CostCentre = "platform"
+  }
+}
+
+module "other_svc_identity" {
+  source = "../../modules/service-identity"
+
+  service                  = "other-svc"
+  environment              = "dev"
+  cluster_name             = module.eks.cluster_name
+  permissions_boundary_arn = var.permissions_boundary_arn
+
+  tags = {
+    Team       = "platform"
+    Service    = "other-demo-svc"
+    CostCentre = "platform"
+  }
+}

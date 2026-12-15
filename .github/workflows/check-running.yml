@@ -23,7 +23,7 @@ jobs:
       - name: Log in to AWS with the read-only role
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline-plan
+          role-to-assume: arn:aws:iam::338598051212:role/linkly-check-running
           aws-region: eu-west-2
 
       - name: Check for running resources

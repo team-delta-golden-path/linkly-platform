@@ -45,6 +45,7 @@ module "eks" {
   private_subnet_ids = module.vpc.private_subnet_ids
   access_entries     = var.access_entries
   eks_tags           = var.eks_tags
+  addon_role_arns    = module.iam.addon_role_arns
 
   # Public so GitHub-hosted runners can reach the API for Helm installs (TEAMDELTA-88).
   # Every request still needs AWS sign-in and an EKS access entry.

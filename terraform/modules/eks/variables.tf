@@ -70,3 +70,8 @@ variable "log_retention_in_days" {
   type        = number
   default     = 7
 }
+
+variable "addon_role_arns" {
+  description = "IAM role ARNs for the platform add-ons by name, from the IAM module, for their Pod Identity associations"
+  type        = map(string)
+}

@@ -79,3 +79,14 @@ resource "aws_cloudwatch_log_group" "eks" {
 
   tags = var.eks_tags
 }
+
+resource "aws_eks_pod_identity_association" "addons" {
+  for_each = local.pod_identities
+
+  cluster_name    = aws_eks_cluster.main.name
+  namespace       = each.value.namespace
+  service_account = each.value.service_account
+  role_arn        = var.addon_role_arns[each.key]
+
+  tags = var.eks_tags
+}

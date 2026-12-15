@@ -84,6 +84,9 @@ resource "helm_release" "traefik" {
 
     gateway = {
       name = "traefik-gateway"
+      annotations = {
+        "external-dns.alpha.kubernetes.io/target" = module.nlb.dns_name
+      }
       listeners = {
         web = {
           namespacePolicy = {
@@ -214,6 +217,175 @@ resource "helm_release" "traefik" {
   })]
 
   depends_on = [helm_release.gateway_api_crds, helm_release.cert_manager]
+}
+
+resource "helm_release" "external_dns" {
+  name             = "external-dns"
+  repository       = "https://kubernetes-sigs.github.io/external-dns/"
+  chart            = "external-dns"
+  version          = "1.24.0"
+  namespace        = "external-dns"
+  create_namespace = true
+
+  values = [yamlencode({
+    provider = {
+      name = "aws"
+    }
+    # Pod Identity gives credentials but no region
+    env = [{
+      name  = "AWS_DEFAULT_REGION"
+      value = "eu-west-2"
+    }]
+    serviceAccount = {
+      name = "external-dns" # must match the Pod Identity association
+    }
+
+    # Create a record for each HTTPRoute hostname
+    sources = ["gateway-httproute"]
+
+    # Dev and prod share one zone, so each cluster only manages its own subdomain and its own records
+    domainFilters = ["${var.environment}.${var.domain_name}"]
+    txtOwnerId    = var.cluster_name
+
+    # Delete records when their HTTPRoute is deleted. Safe because of domainFilters and txtOwnerId.
+    policy   = "sync"
+    registry = "txt"
+  })]
+
+  # ExternalDNS fails to start if the Gateway API CRDs aren't there yet
+  depends_on = [helm_release.gateway_api_crds]
+}
+
+resource "helm_release" "external_secrets" {
+  name             = "external-secrets"
+  repository       = "https://charts.external-secrets.io"
+  chart            = "external-secrets"
+  version          = "2.15.0"
+  namespace        = "external-secrets"
+  create_namespace = true
+
+  values = [yamlencode({
+    installCRDs = true
+    serviceAccount = {
+      name = "external-secrets" # must match the Pod Identity association
+    }
+  })]
+}
+
+resource "helm_release" "fluent_bit" {
+  name             = "fluent-bit"
+  repository       = "https://fluent.github.io/helm-charts"
+  chart            = "fluent-bit"
+  version          = "0.59.0"
+  namespace        = "fluent-bit"
+  create_namespace = true
+
+  values = [yamlencode({
+    serviceAccount = {
+      name = "fluent-bit" # must match the Pod Identity association
+    }
+    # One log group per namespace, e.g. /linkly/dev/demo-svc-dev (ADR-0008, 30-day retention)
+    config = {
+      outputs = <<-EOT
+        [OUTPUT]
+            Name                cloudwatch_logs
+            Match               kube.*
+            region              eu-west-2
+            log_group_name      /linkly/${var.environment}/unmatched
+            log_group_template  /linkly/${var.environment}/$kubernetes['namespace_name']
+            log_stream_template $kubernetes['pod_name'].$kubernetes['container_name']
+            log_stream_prefix   fallback-
+            auto_create_group   On
+            log_retention_days  30
+      EOT
+    }
+  })]
+}
+
+resource "helm_release" "kyverno" {
+  name             = "kyverno"
+  repository       = "https://kyverno.github.io/kyverno/"
+  chart            = "kyverno"
+  version          = "3.10.0"
+  namespace        = "kyverno"
+  create_namespace = true
+
+  # Policies come with the cosign work (ADR-0011). 1 replica in dev, prod runs more.
+  values = [yamlencode({
+    admissionController = {
+      replicas = 1
+      rbac = {
+        serviceAccount = {
+          name = "kyverno-admission-controller" # must match the Pod Identity association
+        }
+      }
+    }
+  })]
+}
+
+resource "helm_release" "monitoring" {
+  name             = "kube-prometheus-stack"
+  repository       = "https://prometheus-community.github.io/helm-charts"
+  chart            = "kube-prometheus-stack"
+  version          = "96.2.2"
+  namespace        = "monitoring"
+  create_namespace = true
+  timeout          = 600 # Auto Mode may need to add a node first
+
+  values = [yamlencode({
+    # Auto Mode runs the control plane and kube-proxy, so there is nothing to scrape
+    kubeEtcd              = { enabled = false }
+    kubeControllerManager = { enabled = false }
+    kubeScheduler         = { enabled = false }
+    kubeProxy             = { enabled = false }
+
+    prometheus = {
+      prometheusSpec = {
+        replicas  = 1
+        retention = "14d"
+        # Scrape ServiceMonitors and PodMonitors from every chart, not just this one
+        serviceMonitorSelectorNilUsesHelmValues = false
+        podMonitorSelectorNilUsesHelmValues     = false
+        resources = {
+          requests = { cpu = "200m", memory = "1Gi" }
+        }
+        storageSpec = {
+          volumeClaimTemplate = {
+            spec = {
+              storageClassName = "gp3"
+              accessModes      = ["ReadWriteOnce"]
+              resources        = { requests = { storage = "20Gi" } }
+            }
+          }
+        }
+      }
+    }
+
+    grafana = {
+      "grafana.ini" = {
+        "auth.anonymous" = { enabled = false }
+        users            = { auto_assign_org_role = "Viewer" } # "Nobody should have admin"
+      }
+      # Picks up dashboards from every namespace, including the shared service chart's
+      sidecar = {
+        dashboards = { enabled = true, searchNamespace = "ALL" }
+      }
+    }
+
+    # Auto Mode has no default StorageClass, so without this the Prometheus volume stays Pending
+    extraManifests = [{
+      apiVersion = "storage.k8s.io/v1"
+      kind       = "StorageClass"
+      metadata = {
+        name        = "gp3"
+        annotations = { "storageclass.kubernetes.io/is-default-class" = "true" }
+      }
+      provisioner       = "ebs.csi.eks.amazonaws.com"
+      volumeBindingMode = "WaitForFirstConsumer"
+      reclaimPolicy     = "Delete"
+      parameters        = { type = "gp3", encrypted = "true" }
+    }]
+  })]
 }
 
 # ---------------------------------------------------------------------------

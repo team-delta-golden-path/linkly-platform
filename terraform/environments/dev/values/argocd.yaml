@@ -1,0 +1,10 @@
+# Dex is for single sign-on and notifications are for Slack or email. We use neither.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+# No public address: reach the UI by port-forward only.
+server:
+  service:
+    type: ClusterIP

@@ -36,3 +36,44 @@ nlb_tags = {
 domain_name = "delta.tm-ibrahimali.com"
 
 permissions_boundary_arn = "arn:aws:iam::338598051212:policy/pipeline-permissions-boundary"
+
+cluster_name = "linkly-eks-dev"
+
+access_entries = {
+  mosalem = {
+    principal_arn = "arn:aws:iam::338598051212:user/MoSalem"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+
+  mosayed = {
+    principal_arn = "arn:aws:iam::338598051212:user/MoSayed"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+
+  humdaan = {
+    principal_arn = "arn:aws:iam::338598051212:user/Humdaan"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+
+  roman = {
+    principal_arn = "arn:aws:iam::338598051212:user/Roman"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+
+  ibrahim = {
+    principal_arn = "arn:aws:iam::338598051212:user/Ibrahim"
+    policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope  = "cluster"
+  }
+}
+
+eks_tags = {
+  Team       = "platform"
+  Service    = "platform"
+  CostCentre = "platform"
+  Component  = "compute"
+}

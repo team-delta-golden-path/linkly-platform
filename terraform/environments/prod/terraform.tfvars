@@ -35,6 +35,9 @@ nlb_tags = {
 }
 
 domain_name = "delta.tm-ibrahimali.com"
+
+cluster_name = "linkly-eks-prod"
+
 access_entries = {
   mosalem = {
     principal_arn = "arn:aws:iam::338598051212:user/MoSalem"

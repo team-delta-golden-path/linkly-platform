@@ -90,3 +90,12 @@ eks_tags = {
   CostCentre = "platform"
   Component  = "compute"
 }
+
+tailscale_auth_key_secret_name = "linkly/dev/tailscale-auth-key"
+
+tailscale_router_tags = {
+  Team       = "platform"
+  Service    = "platform"
+  CostCentre = "platform"
+  Component  = "remote-access"
+}

@@ -143,9 +143,12 @@ resource "helm_release" "argocd" {
   namespace        = "argocd"
   create_namespace = true
 
-  values = [file("${path.module}/values/argocd.yaml")]
+  values = [templatefile("${path.module}/values/argocd.yaml", {
+    domain_name = var.domain_name
+    environment = var.environment
+  })]
 
-  depends_on = [helm_release.node_pool]
+  depends_on = [helm_release.node_pool, helm_release.gateway_api_crds]
 }
 
 # Install 2: the services fence. It must come after Argo CD, because Helm

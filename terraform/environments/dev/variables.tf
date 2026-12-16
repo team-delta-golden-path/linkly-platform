@@ -73,3 +73,13 @@ variable "eks_tags" {
   description = "Tags to apply to EKS resources"
   type        = map(string)
 }
+
+variable "tailscale_auth_key_secret_name" {
+  description = "Secrets Manager secret holding the Tailscale auth key for the subnet router"
+  type        = string
+}
+
+variable "tailscale_router_tags" {
+  description = "Tags for the Tailscale subnet router resources"
+  type        = map(string)
+}

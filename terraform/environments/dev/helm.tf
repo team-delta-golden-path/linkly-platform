@@ -15,9 +15,8 @@ resource "helm_release" "node_pool" {
 
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
-  repository       = "oci://docker.io/envoyproxy"
+  repository       = "${path.module}/charts/gateway-crds-helm"
   chart            = "gateway-crds-helm"
-  version          = "v1.8.3"
   namespace        = "traefik"
   create_namespace = true
 

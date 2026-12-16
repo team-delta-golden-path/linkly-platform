@@ -1,4 +1,5 @@
-# Envoy's chart v1.8.3 installs the kubernetes-sigs/gateway-api v1.5.1 standard-install CRDs.
+# Envoy's chart v1.8.3 (kept in terraform/charts/gateway-crds-helm) installs the kubernetes-sigs/gateway-api v1.5.1 standard-install CRDs.
+# It's in the repo so plans don't depend on Docker Hub's pull limit.
 # Upgrade it on purpose: check that the new Gateway API version works with Traefik first.
 crds:
   gatewayAPI:

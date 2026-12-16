@@ -86,7 +86,7 @@ module "other_svc_identity" {
   }
 }
 
-module "tailscale-subnet-router" {
+module "tailscale_subnet_router" {
   source = "../../modules/tailscale-subnet-router"
 
   environment               = var.environment

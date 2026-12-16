@@ -1,0 +1,6 @@
+# Policies come with the cosign work (ADR-0011). 1 replica in dev, prod runs more.
+admissionController:
+  replicas: 1
+  rbac:
+    serviceAccount:
+      name: kyverno-admission-controller # must match the Pod Identity association

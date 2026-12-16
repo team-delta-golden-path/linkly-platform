@@ -1,0 +1,16 @@
+serviceAccount:
+  name: fluent-bit # must match the Pod Identity association
+
+# One log group per namespace, e.g. /linkly/dev/demo-svc-dev (ADR-0008, 30-day retention)
+config:
+  outputs: |
+    [OUTPUT]
+        Name                cloudwatch_logs
+        Match               kube.*
+        region              eu-west-2
+        log_group_name      /linkly/${environment}/unmatched
+        log_group_template  /linkly/${environment}/$kubernetes['namespace_name']
+        log_stream_template $kubernetes['pod_name'].$kubernetes['container_name']
+        log_stream_prefix   fallback-
+        auto_create_group   On
+        log_retention_days  30

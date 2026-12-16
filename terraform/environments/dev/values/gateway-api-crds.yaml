@@ -1,0 +1,8 @@
+# Envoy's chart v1.8.3 installs the kubernetes-sigs/gateway-api v1.5.1 standard-install CRDs.
+# Upgrade it on purpose: check that the new Gateway API version works with Traefik first.
+crds:
+  gatewayAPI:
+    enabled: true
+    channel: standard
+  envoyGateway:
+    enabled: false # only the Gateway API CRDs, nothing from Envoy

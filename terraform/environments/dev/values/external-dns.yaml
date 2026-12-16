@@ -1,0 +1,23 @@
+provider:
+  name: aws
+
+# Pod Identity gives credentials but no region
+env:
+  - name: AWS_DEFAULT_REGION
+    value: eu-west-2
+
+serviceAccount:
+  name: external-dns # must match the Pod Identity association
+
+# Create a record for each HTTPRoute hostname
+sources:
+  - gateway-httproute
+
+# Dev and prod share one zone, so each cluster only manages its own subdomain and its own records
+domainFilters:
+  - "${environment}.${domain_name}"
+txtOwnerId: "${cluster_name}"
+
+# Delete records when their HTTPRoute is deleted. Safe because of domainFilters and txtOwnerId.
+policy: sync
+registry: txt

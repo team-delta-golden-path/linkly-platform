@@ -80,7 +80,7 @@ access_entries = {
     principal_arn = "arn:aws:iam::338598051212:role/github-actions-pipeline-plan"
     policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
     access_scope  = "namespace"
-    namespaces    = ["traefik", "cert-manager", "external-dns", "external-secrets", "fluent-bit", "kyverno"]
+    namespaces    = ["traefik", "cert-manager", "external-dns", "external-secrets", "fluent-bit", "kyverno", "node-pools"]
   }
 }
 
@@ -89,4 +89,13 @@ eks_tags = {
   Service    = "platform"
   CostCentre = "platform"
   Component  = "compute"
+}
+
+tailscale_auth_key_secret_name = "linkly/dev/tailscale-auth-key"
+
+tailscale_router_tags = {
+  Team       = "platform"
+  Service    = "platform"
+  CostCentre = "platform"
+  Component  = "remote-access"
 }

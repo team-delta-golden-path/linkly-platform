@@ -1,0 +1,118 @@
+deployment:
+  replicas: 1
+
+podDisruptionBudget:
+  enabled: false
+
+service:
+  type: ClusterIP
+
+# HTTP redirects to HTTPS
+ports:
+  web:
+    redirections:
+      entryPoint:
+        to: websecure
+        scheme: https
+        permanent: true
+
+providers:
+  kubernetesGateway:
+    enabled: true
+
+gateway:
+  name: traefik-gateway
+  annotations:
+    external-dns.alpha.kubernetes.io/target: "${nlb_dns_name}"
+  listeners:
+    web:
+      namespacePolicy:
+        from: All
+    websecure:
+      port: 8443
+      protocol: HTTPS
+      mode: Terminate
+      certificateRefs:
+        - name: wildcard-tls
+          namespace: certs # allowed by the ReferenceGrant below
+      namespacePolicy:
+        from: All
+
+extraObjects:
+  # Holds the wildcard Secret and the ACME account key. The plan role is never given this namespace.
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: certs
+
+  # Lets the Traefik Gateway use the wildcard Secret from certs
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: ReferenceGrant
+    metadata:
+      name: traefik-gateway-wildcard
+      namespace: certs
+    spec:
+      from:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          namespace: traefik
+      to:
+        - group: ""
+          kind: Secret
+          name: wildcard-tls
+
+  - apiVersion: eks.amazonaws.com/v1
+    kind: TargetGroupBinding
+    metadata:
+      name: traefik-websecure
+      namespace: traefik
+    spec:
+      serviceRef:
+        name: traefik
+        port: 443
+      targetGroupARN: "${websecure_target_group_arn}"
+      targetType: ip
+
+  - apiVersion: eks.amazonaws.com/v1
+    kind: TargetGroupBinding
+    metadata:
+      name: traefik-web
+      namespace: traefik
+    spec:
+      serviceRef:
+        name: traefik
+        port: 80
+      targetGroupARN: "${web_target_group_arn}"
+      targetType: ip
+
+  # Let's Encrypt staging first (ticket), switch to production once Ready
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: letsencrypt-staging
+    spec:
+      acme:
+        server: https://acme-staging-v02.api.letsencrypt.org/directory
+        privateKeySecretRef:
+          name: letsencrypt-staging-account
+        solvers:
+          - selector:
+              dnsZones:
+                - "${domain_name}"
+            dns01:
+              route53:
+                region: eu-west-2
+                hostedZoneID: "${hosted_zone_id}"
+
+  - apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: wildcard
+      namespace: certs
+    spec:
+      secretName: wildcard-tls
+      issuerRef:
+        kind: ClusterIssuer
+        name: letsencrypt-staging
+      dnsNames:
+        - "*.${environment}.${domain_name}" # *.dev.delta.tm-ibrahimali.com

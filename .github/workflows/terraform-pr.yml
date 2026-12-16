@@ -125,6 +125,15 @@ jobs:
           aws-region: eu-west-2
       # logs in to AWS with the plan role through OIDC, with no stored keys
 
+      - name: Join the tailnet
+        if: matrix.environment == 'dev'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+      # dev only: joins Tailscale so the dev plan can reach the private EKS API. Prod still uses its public endpoint
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: ${{ env.TF_VERSION }}

@@ -32,7 +32,7 @@ resource "helm_release" "gateway_api_crds" {
 
   values = [file("${path.module}/values/gateway-api-crds.yaml")]
 
-  depends_on = [ terraform_data.wait_for_tailscale ]
+  depends_on = [terraform_data.wait_for_tailscale]
 }
 
 resource "helm_release" "cert_manager" {

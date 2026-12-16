@@ -1,9 +1,3 @@
-data "aws_caller_identity" "current" {}
-
-locals {
-  account_id = data.aws_caller_identity.current.account_id
-}
-
 resource "aws_iam_group" "engineers" {
   name = var.group_name
 }
@@ -20,6 +14,18 @@ resource "aws_iam_policy" "engineers" {
         Sid      = "AllowPlatformServices"
         Effect   = "Allow"
         Action   = var.allowed_services
+        Resource = "*"
+      },
+      {
+        Sid      = "StateBuckets"
+        Effect   = "Allow"
+        Action   = ["s3:Get*", "s3:List*", "s3:Put*", "s3:DeleteObject"]
+        Resource = concat(var.state_bucket_arns, local.state_object_arns)
+      },
+      {
+        Sid      = "ListAllBuckets"
+        Effect   = "Allow"
+        Action   = ["s3:ListAllMyBuckets"]
         Resource = "*"
       },
       {
@@ -106,25 +112,6 @@ resource "aws_iam_policy" "terraform_iam_access" {
             ]
           }
         }
-      },
-      {
-        Sid    = "UpdateBootstrapPolicies"
-        Effect = "Allow"
-        Action = [
-          "iam:CreatePolicyVersion",
-          "iam:DeletePolicyVersion",
-          "iam:SetDefaultPolicyVersion"
-        ]
-        Resource = [
-          "arn:aws:iam::${local.account_id}:policy/pipeline-permissions-boundary",
-          "arn:aws:iam::${local.account_id}:policy/github-actions-pipeline-permissions"
-        ]
-      },
-      {
-        Sid      = "TagLinklyRoles"
-        Effect   = "Allow"
-        Action   = ["iam:TagRole", "iam:UntagRole"]
-        Resource = "arn:aws:iam::${local.account_id}:role/linkly-*"
       }
     ]
   })

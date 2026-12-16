@@ -66,8 +66,9 @@ module "route53" {
 }
 
 module "people_access" {
-  source     = "./modules/people-access"
-  group_name = "LinklyPlatformEngineers"
+  source            = "./modules/people-access"
+  group_name        = "LinklyPlatformEngineers"
+  state_bucket_arns = module.s3.state_bucket_arns
 
   tags = {
     Team       = "platform"

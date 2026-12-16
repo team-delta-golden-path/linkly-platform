@@ -9,6 +9,11 @@ variable "tags" {
   default     = {}
 }
 
+variable "state_bucket_arns" {
+  description = "ARNs of the Terraform state buckets the engineers can use."
+  type        = list(string)
+}
+
 variable "allowed_services" {
   description = "AWS service actions the platform engineers can use."
   type        = list(string)

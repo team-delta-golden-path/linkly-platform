@@ -1,3 +1,18 @@
+resource "helm_release" "node_pool" {
+  name             = "node-pool"
+  chart            = "${path.module}/charts/node-pool"
+  namespace        = "node-pools"
+  create_namespace = true
+
+  values = [templatefile("${path.module}/values/node-pool.yaml", {
+    node_role_name    = module.iam.node_role_name
+    subnet_ids        = module.vpc.private_subnet_ids
+    security_group_id = module.eks.cluster_security_group_id
+  })]
+
+  depends_on = [module.eks]
+}
+
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
   repository       = "oci://docker.io/envoyproxy"
@@ -18,6 +33,8 @@ resource "helm_release" "cert_manager" {
   create_namespace = true
 
   values = [file("${path.module}/values/cert-manager.yaml")]
+
+  depends_on = [helm_release.node_pool]
 }
 
 resource "helm_release" "traefik" {
@@ -55,7 +72,7 @@ resource "helm_release" "external_dns" {
   })]
 
   # ExternalDNS fails to start if the Gateway API CRDs aren't there yet
-  depends_on = [helm_release.gateway_api_crds]
+  depends_on = [helm_release.gateway_api_crds, helm_release.node_pool]
 }
 
 resource "helm_release" "external_secrets" {
@@ -67,6 +84,8 @@ resource "helm_release" "external_secrets" {
   create_namespace = true
 
   values = [file("${path.module}/values/external-secrets.yaml")]
+
+  depends_on = [helm_release.node_pool]
 }
 
 resource "helm_release" "fluent_bit" {
@@ -80,6 +99,8 @@ resource "helm_release" "fluent_bit" {
   values = [templatefile("${path.module}/values/fluent-bit.yaml", {
     environment = var.environment
   })]
+
+  depends_on = [helm_release.node_pool]
 }
 
 resource "helm_release" "kyverno" {
@@ -91,6 +112,8 @@ resource "helm_release" "kyverno" {
   create_namespace = true
 
   values = [file("${path.module}/values/kyverno.yaml")]
+
+  depends_on = [helm_release.node_pool]
 }
 
 resource "helm_release" "monitoring" {
@@ -103,6 +126,8 @@ resource "helm_release" "monitoring" {
   timeout          = 600 # Auto Mode may need to add a node first
 
   values = [file("${path.module}/values/kube-prometheus-stack.yaml")]
+
+  depends_on = [helm_release.node_pool]
 }
 
 # ---------------------------------------------------------------------------
@@ -119,6 +144,8 @@ resource "helm_release" "argocd" {
   create_namespace = true
 
   values = [file("${path.module}/values/argocd.yaml")]
+
+  depends_on = [helm_release.node_pool]
 }
 
 # Install 2: the services fence. It must come after Argo CD, because Helm

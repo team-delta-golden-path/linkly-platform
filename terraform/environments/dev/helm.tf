@@ -24,8 +24,7 @@ resource "helm_release" "node_pool" {
 
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
-  repository       = "${path.module}/charts/gateway-crds-helm"
-  chart            = "gateway-crds-helm"
+  chart            = "${path.module}/charts/gateway-crds-helm"
   namespace        = "traefik"
   create_namespace = true
 

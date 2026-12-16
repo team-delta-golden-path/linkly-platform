@@ -1,0 +1,12 @@
+apiVersion: eks.amazonaws.com/v1
+kind: NodeClass
+metadata:
+  name: {{ .Values.name }}
+spec:
+  role: {{ .Values.nodeRoleName }}
+  subnetSelectorTerms:
+    {{- range .Values.subnetIds }}
+    - id: {{ . }}
+    {{- end }}
+  securityGroupSelectorTerms:
+    - id: {{ .Values.securityGroupId }}

@@ -97,4 +97,10 @@ resource "aws_instance" "this" {
   tags = merge(var.tags, {
     Name = local.name
   })
+
+  lifecycle {
+    # AWS updates the "latest AL2023" SSM parameter whenever it publishes a new AMI.
+    # Ignoring it stops the router being replaced mid-session. A teardown and rebuild still gets the newest AMI.
+    ignore_changes = [ami]
+  }
 }

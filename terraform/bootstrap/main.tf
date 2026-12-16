@@ -64,3 +64,16 @@ module "route53" {
     Component  = "dns"
   }
 }
+
+module "people_access" {
+  source            = "./modules/people-access"
+  group_name        = "LinklyPlatformEngineers"
+  state_bucket_arns = module.s3.state_bucket_arns
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "identity"
+  }
+}

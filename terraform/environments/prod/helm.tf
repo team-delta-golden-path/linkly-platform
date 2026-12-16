@@ -1,10 +1,9 @@
 # Envoy's chart v1.8.3 installs the kubernetes-sigs/gateway-api v1.5.1 standard-install CRDs.
+# Kept in the repo (charts/gateway-crds-helm) so plans don't depend on Docker Hub's pull limit.
 # Upgrade it on purpose: check that the new Gateway API version works with Traefik first.
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
-  repository       = "oci://docker.io/envoyproxy"
-  chart            = "gateway-crds-helm"
-  version          = "v1.8.3"
+  chart            = "${path.module}/charts/gateway-crds-helm"
   namespace        = "traefik"
   create_namespace = true
 

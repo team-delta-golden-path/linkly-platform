@@ -1,3 +1,12 @@
+# The API is private (TEAMDELTA-94). Waits until the EKS API can be reached through Tailscale before Helm installs anything.
+resource "terraform_data" "wait_for_tailscale" {
+  provisioner "local-exec" {
+    command = "curl -sSk -o /dev/null --connect-timeout 5 --retry 40 --retry-delay 10 --retry-all-errors ${module.eks.cluster_endpoint}/livez"
+  }
+
+  depends_on = [module.tailscale_subnet_router]
+}
+
 resource "helm_release" "node_pool" {
   name             = "node-pool"
   chart            = "${path.module}/charts/node-pool"
@@ -10,18 +19,18 @@ resource "helm_release" "node_pool" {
     security_group_id = module.eks.cluster_security_group_id
   })]
 
-  depends_on = [module.eks]
+  depends_on = [module.eks, terraform_data.wait_for_tailscale]
 }
 
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
-  repository       = "oci://docker.io/envoyproxy"
-  chart            = "gateway-crds-helm"
-  version          = "v1.8.3"
+  chart            = "${path.module}/charts/gateway-crds-helm"
   namespace        = "traefik"
   create_namespace = true
 
   values = [file("${path.module}/values/gateway-api-crds.yaml")]
+
+  depends_on = [terraform_data.wait_for_tailscale]
 }
 
 resource "helm_release" "cert_manager" {

@@ -53,8 +53,7 @@ module "eks" {
   # Public so GitHub-hosted runners can reach the API for Helm installs (TEAMDELTA-88).
   # Every request still needs AWS sign-in and an EKS access entry.
   # GitHub's runner addresses change too often to list, so any address is allowed.
-  endpoint_public_access = true
-  public_access_cidrs    = ["0.0.0.0/0"]
+  endpoint_public_access = false
 
   depends_on = [module.iam]
 }

@@ -1,0 +1,27 @@
+name: dev-spot
+
+# Filled in by Terraform, because these change on every rebuild
+nodeRoleName: "${node_role_name}"
+subnetIds: ${jsonencode(subnet_ids)}
+securityGroupId: "${security_group_id}"
+
+# If we move to self-managed Karpenter, this becomes karpenter.k8s.aws / EC2NodeClass
+nodeClassRef:
+  group: eks.amazonaws.com
+  kind: NodeClass
+  name: dev-spot
+
+capacityTypes: ["spot", "on-demand"]
+zones: ["eu-west-2a"]
+
+instanceTypes:
+  - t3.medium
+  - t3a.medium
+  - t3.large
+  - t3a.large
+  - m5.large
+  - m5a.large
+
+limits:
+  cpu: 8
+  memory: 16Gi

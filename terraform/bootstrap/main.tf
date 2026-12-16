@@ -64,3 +64,17 @@ module "route53" {
     Component  = "dns"
   }
 }
+
+module "budget_alerts" {
+  source                   = "./modules/budget-alerts"
+  slack_team_id            = "T0CP9UMJNMP"
+  slack_channel_id         = "C0CPC2D28EN"
+  permissions_boundary_arn = module.github_oidc.boundary_arn
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "finops"
+  }
+}

@@ -129,8 +129,8 @@ jobs:
         if: matrix.environment == 'dev'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TS_AUDIENCE }}
+          oauth-client-id: ${{ secrets.TS_PLAN_CLIENT_ID }}
+          audience: ${{ secrets.TS_PLAN_AUDIENCE }}
           tags: tag:ci
       # dev only: joins Tailscale so the dev plan can reach the private EKS API. Prod still uses its public endpoint
 

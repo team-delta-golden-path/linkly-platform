@@ -5,16 +5,18 @@ podDisruptionBudget:
   enabled: false
 
 service:
-  type: ClusterIP
+  spec:
+    type: ClusterIP
 
 # HTTP redirects to HTTPS
 ports:
   web:
-    redirections:
-      entryPoint:
-        to: websecure
-        scheme: https
-        permanent: true
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
 
 providers:
   kubernetesGateway:

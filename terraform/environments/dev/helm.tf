@@ -62,7 +62,7 @@ resource "helm_release" "traefik" {
     environment                = var.environment
   })]
 
-  depends_on = [helm_release.gateway_api_crds, helm_release.cert_manager]
+  depends_on = [helm_release.gateway_api_crds, helm_release.cert_manager, helm_release.monitoring]
 }
 
 resource "helm_release" "external_dns" {

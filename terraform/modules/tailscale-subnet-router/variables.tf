@@ -39,13 +39,13 @@ variable "auth_key_secret_name" {
 }
 
 variable "instance_type" {
-  description = "Graviton instance type for the router (the AMI is arm64)"
+  description = "Graviton instance type for the router (the AMI is arm64). t4g.nano is too small: dnf runs out of memory installing Tailscale"
   type        = string
-  default     = "t4g.nano"
+  default     = "t4g.micro"
 
   validation {
-    condition     = contains(["t4g.nano", "t4g.micro", "t4g.small"], var.instance_type)
-    error_message = "instance_type must be a t4g size, because the AMI is arm64."
+    condition     = contains(["t4g.micro", "t4g.small"], var.instance_type)
+    error_message = "instance_type must be t4g.micro or t4g.small. The AMI is arm64, and t4g.nano runs out of memory during dnf install."
   }
 }
 

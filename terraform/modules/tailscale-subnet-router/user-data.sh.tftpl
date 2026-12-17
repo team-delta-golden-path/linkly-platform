@@ -20,7 +20,8 @@ EOF
 sysctl -p /etc/sysctl.d/99-tailscale.conf
 
 retry curl -fsSL -o /etc/yum.repos.d/tailscale.repo https://pkgs.tailscale.com/stable/amazon-linux/2023/tailscale.repo
-retry dnf install -y tailscale
+# Skips optional extra packages to keep dnf's memory use down
+retry dnf install -y --setopt=install_weak_deps=False tailscale
 systemctl enable --now tailscaled
 
 # Read at boot, never written to disk or Terraform state

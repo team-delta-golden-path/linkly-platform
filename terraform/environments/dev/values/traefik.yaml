@@ -137,3 +137,10 @@ extraObjects:
         name: letsencrypt-production
       dnsNames:
         - "*.${environment}.${domain_name}" # *.dev.delta.tm-ibrahimali.com
+
+metrics:
+  prometheus:
+    service:
+      enabled: true
+    serviceMonitor:
+      enabled: true

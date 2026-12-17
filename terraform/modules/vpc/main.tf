@@ -269,7 +269,6 @@ resource "aws_vpc_security_group_ingress_rule" "nodes_from_nlb_https" {
   tags = var.vpc_tags
 }
 
-
 # Tailscale subnet router (moved from the tailscale-subnet-router module, TEAMDELTA-101)
 
 resource "aws_security_group" "tailscale_router" {
@@ -317,6 +316,80 @@ resource "aws_vpc_security_group_ingress_rule" "cluster_from_tailscale_router" {
   ip_protocol                  = "tcp"
   from_port                    = 443
   to_port                      = 443
+
+  tags = var.vpc_tags
+}
+
+
+resource "aws_vpc_security_group_ingress_rule" "cluster_from_nodes" {
+  description                  = "Cluster SG inbound: allow all traffic from node SG"
+  security_group_id            = var.cluster_security_group_id
+  referenced_security_group_id = aws_security_group.eks_nodes.id
+  ip_protocol                  = "-1"
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_ingress_rule" "nodes_from_cluster" {
+  description                  = "Node SG inbound: allow all traffic from cluster SG"
+  security_group_id            = aws_security_group.eks_nodes.id
+  referenced_security_group_id = var.cluster_security_group_id
+  ip_protocol                  = "-1"
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nodes_to_cluster" {
+  description                  = "Node SG outbound: allow all traffic to cluster SG"
+  security_group_id            = aws_security_group.eks_nodes.id
+  referenced_security_group_id = var.cluster_security_group_id
+  ip_protocol                  = "-1"
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nlb_to_nodes_http" {
+  description                  = "NLB SG outbound: allow TCP 8000 to Traefik on node SG"
+  security_group_id            = aws_security_group.nlb.id
+  referenced_security_group_id = aws_security_group.eks_nodes.id
+  from_port                    = 8000
+  to_port                      = 8000
+  ip_protocol                  = "tcp"
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nlb_to_nodes_https" {
+  description                  = "NLB SG outbound: allow TCP 8443 to Traefik on node SG"
+  security_group_id            = aws_security_group.nlb.id
+  referenced_security_group_id = aws_security_group.eks_nodes.id
+  from_port                    = 8443
+  to_port                      = 8443
+  ip_protocol                  = "tcp"
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nodes_outbound_dns_udp" {
+  description       = "Node SG outbound: allow UDP 53 to the internet for cert-manager DNS-01 checks"
+  security_group_id = aws_security_group.eks_nodes.id
+  ip_protocol       = "udp"
+  from_port         = 53
+  to_port           = 53
+  #trivy:ignore:AWS-0104
+  cidr_ipv4 = "0.0.0.0/0" # Public nameserver addresses aren't fixed
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nodes_outbound_dns_tcp" {
+  description       = "Node SG outbound: allow TCP 53 to the internet for cert-manager DNS-01 checks"
+  security_group_id = aws_security_group.eks_nodes.id
+  ip_protocol       = "tcp"
+  from_port         = 53
+  to_port           = 53
+  #trivy:ignore:AWS-0104
+  cidr_ipv4 = "0.0.0.0/0" # Public nameserver addresses aren't fixed
 
   tags = var.vpc_tags
 }

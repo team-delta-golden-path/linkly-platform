@@ -8,11 +8,6 @@ variable "environment" {
   }
 }
 
-variable "vpc_id" {
-  description = "ID of the VPC the router runs in"
-  type        = string
-}
-
 variable "vpc_cidr" {
   description = "VPC CIDR the router advertises to the tailnet, for example 10.1.0.0/16"
   type        = string
@@ -28,8 +23,8 @@ variable "subnet_id" {
   type        = string
 }
 
-variable "cluster_security_group_id" {
-  description = "EKS cluster security group, opened on 443 to the router"
+variable "security_group_id" {
+  description = "Security group for the router, from the VPC module (TEAMDELTA-101)"
   type        = string
 }
 

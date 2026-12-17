@@ -12,5 +12,7 @@ locals {
   public_subnet_ids  = [for subnet in aws_subnet.public : subnet.id]
   private_subnet_ids = [for subnet in aws_subnet.private : subnet.id]
 
+  tailscale_router_name = "linkly-${var.environment}-tailscale-router"
+
 }
 

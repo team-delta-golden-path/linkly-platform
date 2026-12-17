@@ -83,3 +83,13 @@ variable "tailscale_router_tags" {
   description = "Tags for the Tailscale subnet router resources"
   type        = map(string)
 }
+
+variable "services" {
+  description = "Services in this environment. queue = true gives the service its own SQS queue and AWS role"
+
+  type = map(object({
+    team        = string
+    cost_centre = string
+    queue       = optional(bool, false)
+  }))
+}

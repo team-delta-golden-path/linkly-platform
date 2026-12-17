@@ -318,3 +318,27 @@ resource "aws_vpc_security_group_egress_rule" "nlb_to_nodes_https" {
 
   tags = var.vpc_tags
 }
+
+resource "aws_vpc_security_group_egress_rule" "nodes_outbound_dns_udp" {
+  description       = "Node SG outbound: allow UDP 53 to the internet for cert-manager DNS-01 checks"
+  security_group_id = aws_security_group.eks_nodes.id
+  ip_protocol       = "udp"
+  from_port         = 53
+  to_port           = 53
+  #trivy:ignore:AWS-0104
+  cidr_ipv4 = "0.0.0.0/0" # Public nameserver addresses aren't fixed
+
+  tags = var.vpc_tags
+}
+
+resource "aws_vpc_security_group_egress_rule" "nodes_outbound_dns_tcp" {
+  description       = "Node SG outbound: allow TCP 53 to the internet for cert-manager DNS-01 checks"
+  security_group_id = aws_security_group.eks_nodes.id
+  ip_protocol       = "tcp"
+  from_port         = 53
+  to_port           = 53
+  #trivy:ignore:AWS-0104
+  cidr_ipv4 = "0.0.0.0/0" # Public nameserver addresses aren't fixed
+
+  tags = var.vpc_tags
+}

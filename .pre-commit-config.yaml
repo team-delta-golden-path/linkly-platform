@@ -1,4 +1,4 @@
-exclude: ^terraform/environments/(dev|prod)/charts/gateway-crds-helm/
+exclude: ^terraform/environments/(dev|prod)/charts/gateway-api-crds/
 
 # Pre-commit hooks for linkly-platform
 # These run the same checks as the PR pipeline, on your laptop, when you run git commit.

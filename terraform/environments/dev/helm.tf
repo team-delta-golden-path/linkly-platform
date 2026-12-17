@@ -22,13 +22,12 @@ resource "helm_release" "node_pool" {
   depends_on = [module.eks, terraform_data.wait_for_tailscale]
 }
 
+# Gateway API v1.7.0 standard CRDs (Traefik Proxy v3.8 needs v1.7.0), kept in the repo as a small local chart
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
-  chart            = "${path.module}/charts/gateway-crds-helm"
+  chart            = "${path.module}/charts/gateway-api-crds"
   namespace        = "traefik"
   create_namespace = true
-
-  values = [file("${path.module}/values/gateway-api-crds.yaml")]
 
   depends_on = [terraform_data.wait_for_tailscale]
 }

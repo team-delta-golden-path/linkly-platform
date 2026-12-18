@@ -100,3 +100,17 @@ tailscale_router_tags = {
   CostCentre = "platform"
   Component  = "remote-access"
 }
+
+services = {
+  demo-svc = {
+    team        = "platform"
+    cost_centre = "platform"
+    queue       = true
+  }
+
+  other-svc = {
+    team        = "platform"
+    cost_centre = "platform"
+    queue       = true
+  }
+}

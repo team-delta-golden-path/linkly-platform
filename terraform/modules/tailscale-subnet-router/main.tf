@@ -19,60 +19,11 @@ resource "aws_iam_instance_profile" "this" {
   tags = var.tags
 }
 
-resource "aws_security_group" "this" {
-  name_prefix = "${local.name}-"
-  description = "Tailscale subnet router. Outbound only, nothing connects in"
-  vpc_id      = var.vpc_id
-
-  tags = merge(var.tags, {
-    Name = local.name
-  })
-
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-
-#trivy:ignore:AWS-0104 Tailscale's coordination server, DERP relays and package repo are public with changing addresses
-resource "aws_vpc_security_group_egress_rule" "https" {
-  description       = "Tailscale control plane, DERP relays, packages, Secrets Manager and the EKS API"
-  security_group_id = aws_security_group.this.id
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-  cidr_ipv4         = "0.0.0.0/0"
-
-  tags = var.tags
-}
-
-#trivy:ignore:AWS-0104 WireGuard NAT traversal uses random UDP ports on laptops and runners
-resource "aws_vpc_security_group_egress_rule" "udp" {
-  description       = "WireGuard, STUN and DNS"
-  security_group_id = aws_security_group.this.id
-  ip_protocol       = "udp"
-  from_port         = 0
-  to_port           = 65535
-  cidr_ipv4         = "0.0.0.0/0"
-
-  tags = var.tags
-}
-
-resource "aws_vpc_security_group_ingress_rule" "cluster_from_router" {
-  description                  = "EKS API from the Tailscale subnet router"
-  security_group_id            = var.cluster_security_group_id
-  referenced_security_group_id = aws_security_group.this.id
-  ip_protocol                  = "tcp"
-  from_port                    = 443
-  to_port                      = 443
-
-  tags = var.tags
-}
-
 resource "aws_instance" "this" {
   ami                         = data.aws_ssm_parameter.al2023_arm64.insecure_value
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_id
-  vpc_security_group_ids      = [aws_security_group.this.id]
+  vpc_security_group_ids      = [var.security_group_id]
   iam_instance_profile        = aws_iam_instance_profile.this.name
   associate_public_ip_address = false
   user_data_replace_on_change = true

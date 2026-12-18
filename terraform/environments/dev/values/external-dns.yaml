@@ -13,11 +13,13 @@ serviceAccount:
 sources:
   - gateway-httproute
 
-# Dev and prod share one zone, so each cluster only manages its own subdomain and its own records
+# domainFilters picks the hosted zone ExternalDNS may write to, so it must be the real zone (delta.tm-ibrahimali.com).
+# Filtering on dev.delta... matched no zone, so every record was dropped.
+# Dev and prod share this zone. txtOwnerId keeps them apart: each cluster only changes or deletes records it owns.
 domainFilters:
-  - "${environment}.${domain_name}"
+  - "${domain_name}"
 txtOwnerId: "${cluster_name}"
 
-# Delete records when their HTTPRoute is deleted. Safe because of domainFilters and txtOwnerId.
+# Delete records when their HTTPRoute is deleted. Safe because domainFilters keeps it in our zone and txtOwnerId limits it to its own records.
 policy: sync
 registry: txt

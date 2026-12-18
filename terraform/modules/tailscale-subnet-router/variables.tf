@@ -8,11 +8,6 @@ variable "environment" {
   }
 }
 
-variable "vpc_id" {
-  description = "ID of the VPC the router runs in"
-  type        = string
-}
-
 variable "vpc_cidr" {
   description = "VPC CIDR the router advertises to the tailnet, for example 10.1.0.0/16"
   type        = string
@@ -28,8 +23,8 @@ variable "subnet_id" {
   type        = string
 }
 
-variable "cluster_security_group_id" {
-  description = "EKS cluster security group, opened on 443 to the router"
+variable "security_group_id" {
+  description = "Security group for the router, from the VPC module (TEAMDELTA-101)"
   type        = string
 }
 
@@ -39,13 +34,13 @@ variable "auth_key_secret_name" {
 }
 
 variable "instance_type" {
-  description = "Graviton instance type for the router (the AMI is arm64)"
+  description = "Graviton instance type for the router (the AMI is arm64). t4g.nano is too small: dnf runs out of memory installing Tailscale"
   type        = string
-  default     = "t4g.nano"
+  default     = "t4g.micro"
 
   validation {
-    condition     = contains(["t4g.nano", "t4g.micro", "t4g.small"], var.instance_type)
-    error_message = "instance_type must be a t4g size, because the AMI is arm64."
+    condition     = contains(["t4g.micro", "t4g.small"], var.instance_type)
+    error_message = "instance_type must be t4g.micro or t4g.small. The AMI is arm64, and t4g.nano runs out of memory during dnf install."
   }
 }
 

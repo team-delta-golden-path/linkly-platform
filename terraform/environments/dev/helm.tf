@@ -16,19 +16,18 @@ resource "helm_release" "node_pool" {
   values = [templatefile("${path.module}/values/node-pool.yaml", {
     node_role_name    = module.iam.node_role_name
     subnet_ids        = module.vpc.private_subnet_ids
-    security_group_id = module.eks.cluster_security_group_id
+    security_group_id = module.vpc.eks_nodes_security_group_id
   })]
 
-  depends_on = [module.eks, terraform_data.wait_for_tailscale]
+  depends_on = [module.eks, module.vpc, terraform_data.wait_for_tailscale]
 }
 
+# Gateway API v1.7.0 standard CRDs (Traefik Proxy v3.8 needs v1.7.0), kept in the repo as a small local chart
 resource "helm_release" "gateway_api_crds" {
   name             = "gateway-api-crds"
-  chart            = "${path.module}/charts/gateway-crds-helm"
+  chart            = "${path.module}/charts/gateway-api-crds"
   namespace        = "traefik"
   create_namespace = true
-
-  values = [file("${path.module}/values/gateway-api-crds.yaml")]
 
   depends_on = [terraform_data.wait_for_tailscale]
 }
@@ -63,7 +62,7 @@ resource "helm_release" "traefik" {
     environment                = var.environment
   })]
 
-  depends_on = [helm_release.gateway_api_crds, helm_release.cert_manager]
+  depends_on = [helm_release.gateway_api_crds, helm_release.cert_manager, helm_release.monitoring]
 }
 
 resource "helm_release" "external_dns" {

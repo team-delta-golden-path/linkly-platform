@@ -1,0 +1,92 @@
+name: Terraform destroy (prod)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type destroy-prod to confirm
+        required: true
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "^1.10.0"
+
+jobs:
+  # Destroys prod only. Stops unless destroy-prod is typed, checks the code, shows the destroy plan, then destroys exactly that plan.
+  destroy-prod:
+    name: Destroy (prod)
+    # runs only on main, so a run from any other branch shows as skipped
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: terraform/environments/prod
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # downloads this repo's code onto the machine
+
+      - name: Check the confirmation
+        if: inputs.confirm != 'destroy-prod'
+        run: |
+          echo "Type destroy-prod to run this workflow"
+          exit 1
+      # stops before logging in unless destroy-prod was typed exactly
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+      # logs in to AWS with the apply role through OIDC, with no stored keys
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+      # the Helm provider has to reach the private EKS API to uninstall the releases before the cluster goes
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      # installs Terraform at the version set in TF_VERSION
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Destroy plan
+        run: terraform plan -destroy -input=false -lock-timeout=2m -out=destroy.tfplan
+      # plans the destroy and saves it, so the destroy below removes exactly what this shows
+
+      - name: Show the destroy plan in the summary
+        run: |
+          {
+            echo '```'
+            terraform show -no-color destroy.tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Destroy
+        run: terraform apply -input=false -lock-timeout=2m destroy.tfplan
+      # applies that saved destroy plan

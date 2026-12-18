@@ -1,0 +1,6 @@
+# Policies come with the cosign work (ADR-0011). 3 replicas in prod so admission keeps working if a node goes.
+admissionController:
+  replicas: 3
+  rbac:
+    serviceAccount:
+      name: kyverno-admission-controller # must match the Pod Identity association

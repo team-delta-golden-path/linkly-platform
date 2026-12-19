@@ -1,3 +1,12 @@
+moved {
+  from = module.demo_svc_identity
+  to   = module.service_identity["demo-svc"]
+}
+
+moved {
+  from = module.other_svc_identity
+  to   = module.service_identity["other-svc"]
+}
 # TEAMDELTA-101: the Tailscale router's security group and rules moved into the VPC module.
 # These tell Terraform it's the same security group, so it updates state instead of destroying and recreating it.
 # Safe to delete once this has been applied to dev.

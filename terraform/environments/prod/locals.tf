@@ -1,0 +1,142 @@
+locals {
+  # Service discovery
+
+  services_path = "${path.module}/../../services/${var.environment}"
+
+  resource_catalogue = jsondecode(
+    file("${path.module}/../../catalogue/resources.json")
+  )
+
+  service_files = fileset(local.services_path, "*.json")
+
+  services = {
+    for filename in local.service_files :
+    trimsuffix(filename, ".json") => jsondecode(
+      file("${local.services_path}/${filename}")
+    )
+  }
+
+  # Platform guardrails
+
+  approved_teams = toset([
+    "accounts",
+    "analytics",
+    "growth",
+    "integrations",
+    "links",
+    "mobile"
+  ])
+
+  reserved_service_names = toset([
+    "demo-svc",
+    "other-svc"
+  ])
+
+  # Configuration validation
+
+  valid_schema_versions = alltrue([
+    for name, config in local.services :
+    try(config.schemaVersion == 1, false)
+  ])
+
+  valid_service_names = alltrue([
+    for name, config in local.services :
+    try(
+      name == config.service &&
+      can(regex("^[a-z][a-z0-9-]{2,29}$", name)) &&
+      !endswith(name, "-") &&
+      !strcontains(name, "--") &&
+      !startswith(name, "linkly-") &&
+      !contains(local.reserved_service_names, name),
+      false
+    )
+  ])
+
+  valid_environments = alltrue([
+    for name, config in local.services :
+    try(config.environment == var.environment, false)
+  ])
+
+  valid_teams = alltrue([
+    for name, config in local.services :
+    try(contains(local.approved_teams, config.team), false)
+  ])
+
+  valid_cost_centres = alltrue([
+    for name, config in local.services :
+    try(config.costCentre == config.team, false)
+  ])
+
+  valid_resource_types = alltrue([
+    for name, config in local.services :
+    try(
+      alltrue([
+        for resource in keys(config.resources) :
+        contains(keys(local.resource_catalogue), resource)
+      ]),
+      false
+    )
+  ])
+
+  valid_resource_options = alltrue([
+    for name, config in local.services :
+    try(
+      alltrue([
+        for resource, settings in config.resources :
+        contains(
+          keys(local.resource_catalogue[resource]), "tiers"
+          ) ? (
+          length(keys(settings)) == 1 &&
+          contains(
+            keys(local.resource_catalogue[resource].tiers),
+            settings.size
+          )
+          ) : (
+          length(keys(settings)) == 1 &&
+          contains(
+            keys(local.resource_catalogue[resource].types),
+            settings.type
+          )
+        )
+      ]),
+      false
+    )
+  ])
+
+  valid_configuration_fields = alltrue([
+    for name, config in local.services :
+    try(
+      toset(keys(config)) == toset([
+        "schemaVersion",
+        "service",
+        "team",
+        "costCentre",
+        "environment",
+        "request",
+        "source",
+        "resources"
+      ]),
+      false
+    )
+  ])
+
+  # Resource selection
+
+  queue_services = {
+    for name, config in local.services :
+    name => config
+    if contains(try(keys(config.resources), []), "queue")
+  }
+
+  # Resource tagging
+
+  service_tags = {
+    for name, config in local.services :
+    name => {
+      Team        = try(config.team, "")
+      Service     = name
+      CostCentre  = try(config.costCentre, "")
+      Environment = var.environment
+    }
+  }
+}

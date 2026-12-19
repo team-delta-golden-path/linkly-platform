@@ -1,0 +1,21 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-service-registries
+spec:
+  validationActions:
+    - {{ .Values.validationAction }}
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        linkly.io/workload: service
+  validations:
+    - expression: >-
+        object.spec.containers.all(c, c.image.startsWith('{{ .Values.ecrRegistry }}/')) &&
+        (!has(object.spec.initContainers) || object.spec.initContainers.all(c, c.image.startsWith('{{ .Values.ecrRegistry }}/')))
+      message: "Images in service namespaces must come from the Linkly ECR registry"

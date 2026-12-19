@@ -15,7 +15,7 @@ fi
 
 echo "::endgroup::"
 
-for dir in terraform/environments/dev terraform/environments/prod terraform/bootstrap terraform/modules/*/; do
+for dir in terraform/environments/dev terraform/environments/prod terraform/bootstrap terraform/repositories terraform/modules/*/; do
   [ -d "$dir" ] || continue
   dir="${dir%/}"
   echo "::group::validate $dir"
@@ -30,7 +30,6 @@ for dir in terraform/environments/dev terraform/environments/prod terraform/boot
   echo "::endgroup::"
 done
 
-# Checks the rest of docs/terraform-standards.md.
 bash scripts/standards.sh || fail=1
 
 exit "$fail"

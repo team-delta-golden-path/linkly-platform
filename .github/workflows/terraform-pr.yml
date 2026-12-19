@@ -112,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [dev, prod]
+        environment: [dev, prod, repositories]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,6 +126,7 @@ jobs:
       # logs in to AWS with the plan role through OIDC, with no stored keys
 
       - name: Join the tailnet
+        if: matrix.environment != 'repositories'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_PLAN_CLIENT_ID }}
@@ -141,6 +142,10 @@ jobs:
 
       - name: Terraform init and plan
         id: plan
+        env:
+          TF_VAR_github_app_id: ${{ matrix.environment == 'repositories' && secrets.REPOSITORY_PLANNER_APP_ID || '' }}
+          TF_VAR_github_app_installation_id: ${{ matrix.environment == 'repositories' && secrets.REPOSITORY_PLANNER_INSTALLATION_ID || '' }}
+          TF_VAR_github_app_private_key: ${{ matrix.environment == 'repositories' && secrets.REPOSITORY_PLANNER_PRIVATE_KEY || '' }}
         run: bash scripts/plan.sh "${{ matrix.environment }}"
       # runs init and plan for this environment, retrying temporary failures, and never fails here so the plan comment is always posted
 
@@ -186,7 +191,7 @@ jobs:
           FMT: ${{ needs.fmt.result }}
           VALIDATE: ${{ needs.validate.result }}
           TFLINT: ${{ needs.tflint.result }}
-          TRIVY: ${{ needs.trivy.result }}
+          TRIVY: ${{ needs.Trivy.result }}
           PLAN: ${{ needs.plan.result }}
         with:
           script: await require('./scripts/post-status-comment.js')({ github, context, core })

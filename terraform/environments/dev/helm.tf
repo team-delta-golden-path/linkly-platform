@@ -124,6 +124,17 @@ resource "helm_release" "kyverno" {
   depends_on = [helm_release.node_pool]
 }
 
+# Kyverno policies (TEAMDELTA-74). Separate install, because the policy types only exist once Kyverno is installed.
+resource "helm_release" "kyverno_policies" {
+  name      = "kyverno-policies"
+  chart     = "${path.module}/charts/kyverno-policies"
+  namespace = "kyverno"
+
+  values = [file("${path.module}/values/kyverno-policies.yaml")]
+
+  depends_on = [helm_release.kyverno]
+}
+
 resource "helm_release" "monitoring" {
   name             = "kube-prometheus-stack"
   repository       = "https://prometheus-community.github.io/helm-charts"

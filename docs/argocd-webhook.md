@@ -11,8 +11,7 @@ git push ──► GitHub ──► https://argocd.dev.delta.tm-ibrahimali.com/a
                           Argo CD refreshes the app
 ```
 
-Only `/api/webhook` is exposed publicly. The Argo CD UI stays private
-(port-forward only). The route is defined in
+The UI, the API and the webhook all go through the same public route, defined in
 `terraform/environments/dev/values/argocd.yaml`.
 
 ## Prerequisites

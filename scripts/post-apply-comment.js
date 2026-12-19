@@ -21,7 +21,7 @@ function describe(job, runUrl, env) {
   } else if (where === 'Check dev has this code') {
     next = `- **${env}:** prod was not applied. Dev has not had this code yet, or its last apply did not succeed. See the job summary, fix dev first, then run this again.`;
   } else if (where === 'Terraform apply') {
-    next = `- **${env}:** read the error in the job summary. AWS may be partly changed. If it was a timeout or rate limit, use "Re-run failed jobs" (it plans again and carries on, and skips itself if a newer commit has landed on main). Otherwise fix it with a new reviewed PR.`;
+    next = `- **${env}:** read the error in the job summary. Resources may be partly changed. If it was a timeout or rate limit, use "Re-run failed jobs" (it plans again and carries on, and skips itself if a newer commit has landed on main). Otherwise fix it with a new reviewed PR.`;
   } else {
     next = `- **${env}:** see the log. If it was a timeout or rate limit, use "Re-run failed jobs".`;
   }
@@ -30,8 +30,8 @@ function describe(job, runUrl, env) {
 
 module.exports = async ({ github, context, core }) => {
   const env = process.env.APPLY_ENV;
-  if (env !== 'dev' && env !== 'prod') {
-    core.setFailed('APPLY_ENV must be dev or prod.');
+  if (!['dev', 'prod', 'repositories'].includes(env)) {
+    core.setFailed('APPLY_ENV must be dev, prod or repositories.');
     return;
   }
 

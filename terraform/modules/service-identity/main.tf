@@ -1,8 +1,10 @@
-resource "aws_sqs_queue" "this" {
-  name                    = "${var.service}-${var.environment}"
-  sqs_managed_sse_enabled = true
+module "queue" {
+  source = "../queue"
 
-  tags = var.tags
+  service     = var.service
+  environment = var.environment
+  fifo_queue  = var.fifo_queue
+  tags        = var.tags
 }
 
 resource "aws_iam_role" "this" {
@@ -42,7 +44,7 @@ resource "aws_iam_role_policy" "this" {
           "sqs:GetQueueAttributes",
           "sqs:GetQueueUrl"
         ]
-        Resource = aws_sqs_queue.this.arn
+        Resource = module.queue.queue_arn
       }
     ]
   })

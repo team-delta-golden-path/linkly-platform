@@ -67,6 +67,7 @@ module "service_identity" {
   environment              = var.environment
   cluster_name             = module.eks.cluster_name
   permissions_boundary_arn = var.permissions_boundary_arn
+  fifo_queue               = each.value.fifo_queue
 
   tags = {
     Team        = each.value.team

@@ -5,5 +5,5 @@ output "role_arn" {
 
 output "queue_url" {
   description = "URL of the service queue."
-  value       = aws_sqs_queue.this.url
+  value       = module.queue.queue_url
 }

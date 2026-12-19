@@ -22,3 +22,9 @@ variable "tags" {
   description = "Tags for every resource. Should include Team, Service and CostCentre."
   type        = map(string)
 }
+
+variable "fifo_queue" {
+  description = "Make the service queue FIFO, which keeps messages in order."
+  type        = bool
+  default     = false
+}

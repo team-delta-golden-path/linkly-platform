@@ -91,5 +91,6 @@ variable "services" {
     team        = string
     cost_centre = string
     queue       = optional(bool, false)
+    fifo_queue  = optional(bool, false)
   }))
 }

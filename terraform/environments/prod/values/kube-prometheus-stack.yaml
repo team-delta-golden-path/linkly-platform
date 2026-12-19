@@ -1,0 +1,57 @@
+# Auto Mode runs the control plane and kube-proxy, so there is nothing to scrape
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    replicas: 1
+    retention: 14d
+    # Scrape ServiceMonitors and PodMonitors from every chart, not just this one
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 20Gi
+
+grafana:
+  grafana.ini:
+    auth.anonymous:
+      enabled: false
+    users:
+      auto_assign_org_role: Viewer # "Nobody should have admin"
+  # Picks up dashboards from every namespace, including the shared service chart's
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+
+# Auto Mode has no default StorageClass, so without this the Prometheus volume stays Pending
+extraManifests:
+  - apiVersion: storage.k8s.io/v1
+    kind: StorageClass
+    metadata:
+      name: gp3
+      annotations:
+        storageclass.kubernetes.io/is-default-class: "true"
+    provisioner: ebs.csi.eks.amazonaws.com
+    volumeBindingMode: WaitForFirstConsumer
+    reclaimPolicy: Delete
+    parameters:
+      type: gp3
+      encrypted: "true"

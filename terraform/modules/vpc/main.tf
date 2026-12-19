@@ -218,10 +218,14 @@ resource "aws_security_group" "eks_nodes" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "node_to_node" {
-  description                  = "Allow unrestricted node to node communication" #temporary just to get stuff running we'll implement network policies along with sgs, if we get time we'll tighten down the sg infra side
+  for_each = local.node_to_node_ports
+
+  description                  = "Node SG inbound: allow TCP ${each.value} from node SG (${each.key})"
   security_group_id            = aws_security_group.eks_nodes.id
   referenced_security_group_id = aws_security_group.eks_nodes.id
-  ip_protocol                  = "-1"
+  ip_protocol                  = "tcp"
+  from_port                    = each.value
+  to_port                      = each.value
 
   tags = var.vpc_tags
 }

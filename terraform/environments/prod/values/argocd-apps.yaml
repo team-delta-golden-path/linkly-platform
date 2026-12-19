@@ -1,0 +1,19 @@
+projects:
+  services:
+    namespace: argocd
+    description: Linkly services, prod namespaces only
+
+    # Apps may only read from this repo.
+    sourceRepos:
+      - https://github.com/team-delta-golden-path/linkly-gitops.git
+
+    # Apps may only deploy to these namespaces, in this cluster.
+    destinations:
+      - server: https://kubernetes.default.svc
+        namespace: "*-prod"
+
+    # The only cluster-wide thing apps may create: their own namespace.
+    clusterResourceWhitelist:
+      - group: ""
+        kind: Namespace
+        name: "*-prod"

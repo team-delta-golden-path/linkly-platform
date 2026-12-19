@@ -1,0 +1,29 @@
+name: prod-on-demand
+
+# Filled in by Terraform, because these change on every rebuild
+nodeRoleName: "${node_role_name}"
+subnetIds: ${jsonencode(subnet_ids)}
+securityGroupId: "${security_group_id}"
+
+# If we move to self-managed Karpenter, this becomes karpenter.k8s.aws / EC2NodeClass
+nodeClassRef:
+  group: eks.amazonaws.com
+  kind: NodeClass
+  name: prod-on-demand
+
+# On-demand only: a spot reclaim must never take a prod node away
+capacityTypes: ["on-demand"]
+# All three private subnets, so Traefik and Kyverno replicas can sit in different AZs
+zones: ["eu-west-2a", "eu-west-2b", "eu-west-2c"]
+
+instanceTypes:
+  - t3.medium
+  - t3a.medium
+  - t3.large
+  - t3a.large
+  - m5.large
+  - m5a.large
+
+limits:
+  cpu: 16
+  memory: 32Gi

@@ -91,3 +91,13 @@ module "budget_alerts" {
     Component  = "finops"
   }
 }
+
+module "orchestration" {
+  source = "./modules/dynamodb"
+
+  tags = {
+    Team       = "platform"
+    CostCentre = "platform"
+    Service    = "orchestration"
+  }
+}

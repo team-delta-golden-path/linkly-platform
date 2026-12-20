@@ -21,6 +21,7 @@ jobs:
   # Destroys dev only. Stops unless destroy-dev is typed, checks the code, shows the destroy plan, then destroys exactly that plan.
   destroy-dev:
     name: Destroy (dev)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -45,6 +46,10 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
           aws-region: eu-west-2
+
+      - name: Install orchestration dependencies
+        working-directory: .
+        run: python3 -m pip install boto3
 
       - name: Join the tailnet
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
@@ -79,5 +84,13 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Invalidate orchestration records
+        working-directory: .
+        run: bash scripts/orchestration-infrastructure.sh invalidate dev
+
       - name: Destroy
         run: terraform apply -input=false destroy.tfplan
+
+      - name: Reset infrastructure readiness
+        working-directory: .
+        run: bash scripts/orchestration-infrastructure.sh reset dev

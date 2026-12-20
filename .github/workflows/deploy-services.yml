@@ -1,0 +1,87 @@
+name: Deploy services (dev)
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Terraform apply (dev)
+      - Terraform apply (repositories)
+    types: [completed]
+    branches: [main]
+  repository_dispatch:
+    types: [image-ready]
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ready services
+    if: |
+      github.ref == 'refs/heads/main' &&
+      (
+        github.event_name != 'workflow_run' ||
+        github.event.workflow_run.conclusion == 'success'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+
+      - name: Install orchestration dependencies
+        run: python3 -m pip install boto3
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Set up Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Generate GitOps writer token
+        id: gitops
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.GITOPS_WRITER_APP_ID }}
+          private-key: ${{ secrets.GITOPS_WRITER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-gitops
+
+      - name: Checkout GitOps repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: team-delta-golden-path/linkly-gitops
+          ref: main
+          token: ${{ steps.gitops.outputs.token }}
+          path: gitops-repository
+
+      - name: Configure Git identity
+        run: |
+          git -C gitops-repository config user.name "linkly-gitops-writer[bot]"
+          git -C gitops-repository config user.email "linkly-gitops-writer[bot]@users.noreply.github.com"
+
+      - name: Deploy ready services
+        run: |
+          shopt -s nullglob
+
+          for config in terraform/services/dev/*.json; do
+            bash scripts/deploy-service.sh \
+              "$config" \
+              "$GITHUB_WORKSPACE/gitops-repository"
+          done

@@ -3,9 +3,6 @@ name: Terraform apply (dev)
 on:
   push:
     branches: [main]
-    paths:
-      - "terraform/**"
-      - "!terraform/bootstrap/**"
   workflow_dispatch:
 
 concurrency:
@@ -50,6 +47,14 @@ jobs:
           aws-region: eu-west-2
       # logs in to AWS with the apply role through OIDC, with no stored keys
 
+      - name: Install orchestration dependencies
+        if: steps.latest.outputs.latest == 'true'
+        run: python3 -m pip install boto3
+
+      - name: Prepare orchestration records
+        if: steps.latest.outputs.latest == 'true'
+        run: bash scripts/orchestration-infrastructure.sh prepare dev
+
       - name: Join the tailnet
         if: steps.latest.outputs.latest == 'true'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
@@ -82,6 +87,10 @@ jobs:
         if: steps.plan.outputs.changes == 'true'
         run: bash scripts/apply.sh apply dev
       # applies that same saved plan, only if it has changes
+
+      - name: Report infrastructure readiness
+        if: steps.latest.outputs.latest == 'true'
+        run: bash scripts/orchestration-infrastructure.sh ready dev
 
   summary:
     name: Terraform apply summary

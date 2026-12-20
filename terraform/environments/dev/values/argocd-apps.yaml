@@ -17,3 +17,44 @@ projects:
       - group: ""
         kind: Namespace
         name: "*-dev"
+# One Argo CD app for every folder in dev/. Adding a service needs no change here.
+applicationsets:
+  services-dev:
+    namespace: argocd
+    goTemplate: true
+    goTemplateOptions: ["missingkey=error"]
+    generators:
+      - git:
+          repoURL: https://github.com/team-delta-golden-path/linkly-gitops.git
+          revision: main
+          directories:
+            - path: dev/*
+    template:
+      metadata:
+        name: "{{.path.basename}}-dev"
+      spec:
+        project: services
+        source:
+          repoURL: https://github.com/team-delta-golden-path/linkly-gitops.git
+          targetRevision: main
+          path: gitops/charts/service
+          helm:
+            valueFiles:
+              - "/{{.path.path}}/values.yaml"
+            parameters:
+              - name: service
+                value: "{{.path.basename}}"
+              - name: environment
+                value: dev
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: "{{.path.basename}}-dev"
+        syncPolicy:
+          automated:
+            prune: true
+            selfHeal: true
+          syncOptions:
+            - CreateNamespace=true
+          managedNamespaceMetadata:
+            labels:
+              linkly.io/workload: service

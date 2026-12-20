@@ -29,6 +29,7 @@ module "ecr_push_role" {
 
   github_repos = {
     "linkly-service-template" = "1482667202"
+    "linkly-shortener"        = "1504289896"
   }
 
   tags = {
@@ -41,7 +42,7 @@ module "ecr_push_role" {
 
 module "ecr" {
   source                = "./modules/ecr"
-  repository_names      = ["linkly-service-template"]
+  repository_names      = ["linkly-service-template", "linkly-shortener"]
   tagged_images_to_keep = 50
 
   tags = {

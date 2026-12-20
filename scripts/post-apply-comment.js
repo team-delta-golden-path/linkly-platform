@@ -9,6 +9,22 @@ function describe(job, runUrl, env) {
 
   if (job.conclusion === 'success') {
     if (conclusion('Terraform init') === 'skipped') return { result: 'skipped, not the latest commit', stale: true };
+
+    if (env === 'repositories') {
+      if (conclusion('Initialise repositories') !== 'success') {
+        return {
+          result: '**INCOMPLETE**',
+          next: '- **Repositories:** repository initialisation did not complete. Check the workflow log.'
+        };
+      }
+
+      if (conclusion('Terraform apply') === 'success') {
+        return { result: 'applied and repository initialisation completed' };
+      }
+
+      return { result: 'no Terraform changes; repository initialisation completed' };
+    }
+
     if (conclusion('Terraform apply') === 'success') return { result: 'applied' };
     return { result: 'no changes to apply' };
   }
@@ -22,6 +38,12 @@ function describe(job, runUrl, env) {
     next = `- **${env}:** prod was not applied. Dev has not had this code yet, or its last apply did not succeed. See the job summary, fix dev first, then run this again.`;
   } else if (where === 'Terraform apply') {
     next = `- **${env}:** read the error in the job summary. Resources may be partly changed. If it was a timeout or rate limit, use "Re-run failed jobs" (it plans again and carries on, and skips itself if a newer commit has landed on main). Otherwise fix it with a new reviewed PR.`;
+  } else if (where === 'Generate repository provisioner token') {
+    next = '- **Repositories:** check the provisioner GitHub App credentials, installation and permissions.';
+  } else if (where === 'Resolve template version') {
+    next = '- **Repositories:** check that the configured template version exists and the provisioner App can access it.';
+  } else if (where === 'Initialise repositories') {
+    next = '- **Repositories:** Terraform may have provisioned the repositories successfully. Check the initialisation error and re-run the failed job after resolving it. Do not manually recreate the repositories.';
   } else {
     next = `- **${env}:** see the log. If it was a timeout or rate limit, use "Re-run failed jobs".`;
   }

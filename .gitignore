@@ -25,3 +25,5 @@ terraform.rc
 !.env.example
 
 .terraform.tfstate.lock.info
+__pycache__/
+*.pyc

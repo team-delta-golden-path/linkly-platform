@@ -17,3 +17,46 @@ projects:
       - group: ""
         kind: Namespace
         name: "*-prod"
+# One Argo CD app for every folder in prod/. Deleting a prod folder leaves the running service in place.
+applicationsets:
+  services-prod:
+    namespace: argocd
+    goTemplate: true
+    goTemplateOptions: ["missingkey=error"]
+    syncPolicy:
+      preserveResourcesOnDeletion: true
+    generators:
+      - git:
+          repoURL: https://github.com/team-delta-golden-path/linkly-gitops.git
+          revision: main
+          directories:
+            - path: prod/*
+    template:
+      metadata:
+        name: "{{.path.basename}}-prod"
+      spec:
+        project: services
+        source:
+          repoURL: https://github.com/team-delta-golden-path/linkly-gitops.git
+          targetRevision: main
+          path: gitops/charts/service
+          helm:
+            valueFiles:
+              - "/{{.path.path}}/values.yaml"
+            parameters:
+              - name: service
+                value: "{{.path.basename}}"
+              - name: environment
+                value: prod
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: "{{.path.basename}}-prod"
+        syncPolicy:
+          automated:
+            prune: true
+            selfHeal: true
+          syncOptions:
+            - CreateNamespace=true
+          managedNamespaceMetadata:
+            labels:
+              linkly.io/workload: service

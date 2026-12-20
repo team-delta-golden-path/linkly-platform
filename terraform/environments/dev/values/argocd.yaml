@@ -63,3 +63,23 @@ extraObjects:
       dataFrom:
         - extract:
             key: linkly/${environment}/platform/argocd-repo-creds
+
+  # Webhook secret (TEAMDELTA-117). GitHub signs each push message with it and
+  # Argo CD checks the signature. Stored by hand in Secrets Manager, never in git.
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: argocd-webhook-secret
+      namespace: argocd
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+      target:
+        name: argocd-secret
+        creationPolicy: Merge
+      data:
+        - secretKey: webhook.github.secret
+          remoteRef:
+            key: linkly/${environment}/platform/argocd-webhook-secret

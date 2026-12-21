@@ -63,6 +63,7 @@ variable "iam_actions" {
     "iam:CreateRole",
     "iam:DeleteRole",
     "iam:UpdateRole",
+    "iam:UpdateAssumeRolePolicy",
     "iam:TagRole",
     "iam:UntagRole",
     "iam:PutRolePolicy",

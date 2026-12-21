@@ -1,0 +1,35 @@
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-service-images
+spec:
+  validationActions:
+    - {{ .Values.validationAction }}
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 15
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        linkly.io/workload: service
+  matchImageReferences:
+    - glob: "{{ .Values.ecrRegistry }}/*"
+  credentials:
+    providers:
+      - amazon
+  attestors:
+    - name: linklyBuild
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: '^https://github\.com/team-delta-golden-path/linkly-workflows/\.github/workflows/build\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.linklyBuild])).all(e, e > 0)
+      message: "Images must be signed by the linkly-workflows build workflow at a release tag"

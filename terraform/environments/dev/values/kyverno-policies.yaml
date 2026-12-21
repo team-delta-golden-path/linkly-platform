@@ -1,0 +1,3 @@
+# Audit reports failures without blocking. Switch to Deny once our images pass (ADR-0011).
+validationAction: Audit
+ecrRegistry: 338598051212.dkr.ecr.eu-west-2.amazonaws.com

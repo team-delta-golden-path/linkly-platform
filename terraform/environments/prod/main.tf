@@ -47,12 +47,42 @@ module "eks" {
   eks_tags           = var.eks_tags
   addon_role_arns    = module.iam.addon_role_arns
 
-  # Public so GitHub-hosted runners can reach the API for Helm installs (TEAMDELTA-88).
-  # Every request still needs AWS sign-in and an EKS access entry.
-  # GitHub's runner addresses change too often to list, so any address is allowed.
-  endpoint_public_access = true
-  public_access_cidrs    = ["0.0.0.0/0"]
+  # Prod runs on our own on-demand pool (charts/node-pool), so general-purpose is off
+  node_pools = ["system"]
+
+  # Private only, like dev (TEAMDELTA-94). People and runners reach the API through the Tailscale subnet router
+  endpoint_public_access = false
 
   depends_on = [module.iam]
 }
-#
+
+module "service_identity" {
+  source = "../../modules/service-identity"
+
+  for_each = { for name, svc in var.services : name => svc if svc.queue }
+
+  service                  = each.key
+  environment              = var.environment
+  cluster_name             = module.eks.cluster_name
+  permissions_boundary_arn = var.permissions_boundary_arn
+  fifo_queue               = each.value.fifo_queue
+
+  tags = {
+    Team        = each.value.team
+    Service     = each.key
+    Environment = var.environment
+    CostCentre  = each.value.cost_centre
+  }
+}
+
+module "tailscale_subnet_router" {
+  source = "../../modules/tailscale-subnet-router"
+
+  environment              = var.environment
+  vpc_cidr                 = var.vpc_cidr
+  subnet_id                = module.vpc.private_subnet_ids[0]
+  security_group_id        = module.vpc.tailscale_router_security_group_id
+  auth_key_secret_name     = var.tailscale_auth_key_secret_name
+  permissions_boundary_arn = var.permissions_boundary_arn
+  tags                     = var.tailscale_router_tags
+}

@@ -1,0 +1,85 @@
+# Dex is for single sign-on and notifications are for Slack or email. We use neither.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+server:
+  service:
+    type: ClusterIP # the UI stays private: reach it by port-forward only
+  # Traefik already terminates TLS, so Argo CD serves plain HTTP behind it.
+  # Without this it redirects to HTTPS and the route loops.
+  extraArgs:
+    - --insecure
+
+extraObjects:
+  # GitHub webhook (TEAMDELTA-53). Only this one path is public, never the UI.
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: argocd-webhook
+      namespace: argocd
+    spec:
+      parentRefs:
+        - name: traefik-gateway
+          namespace: traefik
+          sectionName: websecure # the HTTPS listener
+      hostnames:
+        - "argocd.${environment}.${domain_name}" # matches the wildcard cert, ExternalDNS adds the record
+      rules:
+        - matches:
+            - path:
+                type: Exact
+                value: /api/webhook
+          backendRefs:
+            - name: argocd-server
+              port: 80
+
+  # Argo CD repo access to linkly-gitops (ADR-0009). The GitHub App credentials
+  # live in Secrets Manager and are never in git. ESO creates the repo secret from them.
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: linkly-gitops-repo
+      namespace: argocd
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+      target:
+        name: linkly-gitops-repo
+        creationPolicy: Owner
+        template:
+          # Merge keeps the keys from Secrets Manager and adds the fixed ones below.
+          # No {{ }} here on purpose: the Argo CD chart renders extraObjects with tpl.
+          mergePolicy: Merge
+          metadata:
+            labels:
+              argocd.argoproj.io/secret-type: repository
+          data:
+            type: git
+            url: https://github.com/team-delta-golden-path/linkly-gitops.git
+      dataFrom:
+        - extract:
+            key: linkly/${environment}/platform/argocd-repo-creds
+
+  # Webhook secret (TEAMDELTA-117). GitHub signs each push message with it and
+  # Argo CD checks the signature. Stored by hand in Secrets Manager, never in git.
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: argocd-webhook-secret
+      namespace: argocd
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+      target:
+        name: argocd-secret
+        creationPolicy: Merge
+      data:
+        - secretKey: webhook.github.secret
+          remoteRef:
+            key: linkly/${environment}/platform/argocd-webhook-secret

@@ -1,0 +1,151 @@
+deployment:
+  replicas: 3
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1 # a node upgrade drains one replica at a time
+
+service:
+  spec:
+    type: ClusterIP
+
+# HTTP redirects to HTTPS
+ports:
+  web:
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+
+providers:
+  kubernetesGateway:
+    enabled: true
+    # Puts the NLB hostname in the Gateway's status, which is where ExternalDNS gets its record target from.
+    # The Traefik Service is ClusterIP (the NLB is attached by TargetGroupBinding), so it has no address to copy.
+    statusAddress:
+      hostname: "${nlb_dns_name}"
+      service:
+        enabled: false
+
+gateway:
+  name: traefik-gateway
+  listeners:
+    web:
+      namespacePolicy:
+        from: All
+    websecure:
+      port: 8443
+      protocol: HTTPS
+      mode: Terminate
+      certificateRefs:
+        - name: wildcard-tls
+          namespace: certs # allowed by the ReferenceGrant below
+      namespacePolicy:
+        from: All
+
+extraObjects:
+  # Holds the wildcard Secret and the ACME account key. The plan role is never given this namespace.
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: certs
+
+  # Lets the Traefik Gateway use the wildcard Secret from certs
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: ReferenceGrant
+    metadata:
+      name: traefik-gateway-wildcard
+      namespace: certs
+    spec:
+      from:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          namespace: traefik
+      to:
+        - group: ""
+          kind: Secret
+          name: wildcard-tls
+
+  - apiVersion: eks.amazonaws.com/v1
+    kind: TargetGroupBinding
+    metadata:
+      name: traefik-websecure
+      namespace: traefik
+    spec:
+      serviceRef:
+        name: traefik
+        port: 443
+      targetGroupARN: "${websecure_target_group_arn}"
+      targetType: ip
+
+  - apiVersion: eks.amazonaws.com/v1
+    kind: TargetGroupBinding
+    metadata:
+      name: traefik-web
+      namespace: traefik
+    spec:
+      serviceRef:
+        name: traefik
+        port: 80
+      targetGroupARN: "${web_target_group_arn}"
+      targetType: ip
+
+  # Let's Encrypt staging, kept for testing changes without using up production rate limits
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: letsencrypt-staging
+    spec:
+      acme:
+        server: https://acme-staging-v02.api.letsencrypt.org/directory
+        privateKeySecretRef:
+          name: letsencrypt-staging-account
+        solvers:
+          - selector:
+              dnsZones:
+                - "${domain_name}"
+            dns01:
+              route53:
+                region: eu-west-2
+                hostedZoneID: "${hosted_zone_id}"
+
+  # Let's Encrypt production: the certificate browsers trust
+  - apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: letsencrypt-production
+    spec:
+      acme:
+        server: https://acme-v02.api.letsencrypt.org/directory
+        privateKeySecretRef:
+          name: letsencrypt-production-account
+        solvers:
+          - selector:
+              dnsZones:
+                - "${domain_name}"
+            dns01:
+              route53:
+                region: eu-west-2
+                hostedZoneID: "${hosted_zone_id}"
+
+  - apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: wildcard
+      namespace: certs
+    spec:
+      secretName: wildcard-tls
+      issuerRef:
+        kind: ClusterIssuer
+        name: letsencrypt-production
+      dnsNames:
+        - "*.${environment}.${domain_name}" # *.prod.delta.tm-ibrahimali.com
+
+metrics:
+  prometheus:
+    service:
+      enabled: true
+    serviceMonitor:
+      enabled: true

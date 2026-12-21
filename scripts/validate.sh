@@ -40,6 +40,7 @@ for dir in terraform/environments/dev terraform/environments/prod terraform/boot
   echo "::endgroup::"
 done
 
+# Checks the rest of docs/terraform-standards.md.
 bash scripts/standards.sh || fail=1
 
 exit "$fail"

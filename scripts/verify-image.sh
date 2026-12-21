@@ -13,7 +13,7 @@ source_commit="${3:?Source commit required}"
 registry="338598051212.dkr.ecr.eu-west-2.amazonaws.com"
 image="$registry/$service@$digest"
 
-identity="https://github.com/team-delta-golden-path/linkly-workflows/.github/workflows/build.yml@refs/tags/v2.0.2"
+identity="https://github.com/team-delta-golden-path/linkly-workflows/.github/workflows/build.yml@refs/tags/v2.0.3"
 issuer="https://token.actions.githubusercontent.com"
 
 verification_args=(

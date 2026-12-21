@@ -34,6 +34,7 @@ variable "allowed_services" {
     "ecr:*",
     "sqs:*",
     "dynamodb:*",
+    "rds:*",
     "elasticloadbalancing:*",
     "autoscaling:*",
     "route53:*",

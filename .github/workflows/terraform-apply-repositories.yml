@@ -1,0 +1,148 @@
+name: Terraform apply (repositories)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: terraform-apply-repositories
+  queue: max
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "^1.10.0"
+  TEMPLATE_VERSION: "v1.0.1"
+
+jobs:
+  apply-repositories:
+    name: Apply (repositories)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check this is the latest commit
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/apply.sh latest repositories
+
+      - name: Log in to AWS
+        if: steps.latest.outputs.latest == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+
+      - name: Install orchestration dependencies
+        if: steps.latest.outputs.latest == 'true'
+        run: python3 -m pip install boto3
+
+      - name: Set up Terraform
+        if: steps.latest.outputs.latest == 'true'
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Terraform init
+        if: steps.latest.outputs.latest == 'true'
+        run: bash scripts/apply.sh init repositories
+
+      - name: Terraform plan
+        id: plan
+        if: steps.latest.outputs.latest == 'true'
+        env:
+          TF_VAR_github_app_id: ${{ secrets.REPOSITORY_PROVISIONER_APP_ID }}
+          TF_VAR_github_app_installation_id: ${{ secrets.REPOSITORY_PROVISIONER_INSTALLATION_ID }}
+          TF_VAR_github_app_private_key: ${{ secrets.REPOSITORY_PROVISIONER_PRIVATE_KEY }}
+        run: bash scripts/apply.sh plan repositories
+
+      - name: Terraform apply
+        if: steps.plan.outputs.changes == 'true'
+        env:
+          TF_VAR_github_app_id: ${{ secrets.REPOSITORY_PROVISIONER_APP_ID }}
+          TF_VAR_github_app_installation_id: ${{ secrets.REPOSITORY_PROVISIONER_INSTALLATION_ID }}
+          TF_VAR_github_app_private_key: ${{ secrets.REPOSITORY_PROVISIONER_PRIVATE_KEY }}
+        run: bash scripts/apply.sh apply repositories
+
+      - name: Generate repository provisioner token
+        id: provisioner
+        if: steps.latest.outputs.latest == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.REPOSITORY_PROVISIONER_APP_ID }}
+          private-key: ${{ secrets.REPOSITORY_PROVISIONER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Resolve template version
+        id: template
+        if: steps.latest.outputs.latest == 'true'
+        env:
+          GH_TOKEN: ${{ steps.provisioner.outputs.token }}
+        run: |
+          commit=$(gh api \
+            "repos/${GITHUB_REPOSITORY_OWNER}/linkly-service-template/commits/${TEMPLATE_VERSION}" \
+            --jq '.sha')
+
+          if [[ ! "$commit" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Invalid template commit"
+            exit 1
+          fi
+
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Initialise service repositories
+        if: steps.latest.outputs.latest == 'true'
+        env:
+          GH_TOKEN: ${{ steps.provisioner.outputs.token }}
+          TEMPLATE_COMMIT: ${{ steps.template.outputs.commit }}
+        run: |
+          shopt -s nullglob
+
+          for config in terraform/services/dev/*.json; do
+            expected_commit=$(bash scripts/initialise-repository.sh "$config" "$TEMPLATE_COMMIT")
+
+            service=$(jq -er '.service' "$config")
+
+            python3 scripts/orchestration.py initialise \
+              --config "$config"
+
+            python3 scripts/orchestration.py update \
+              --config "$config" \
+              --component repository \
+              --status ready \
+              --repository-url "https://github.com/${GITHUB_REPOSITORY_OWNER}/${service}" \
+              --expected-commit "$expected_commit"
+          done
+
+  summary:
+    name: Terraform apply summary
+    needs: [apply-repositories]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report on the merged PR
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          APPLY_ENV: repositories
+        with:
+          script: await require('./scripts/post-apply-comment.js')({ github, context, core })

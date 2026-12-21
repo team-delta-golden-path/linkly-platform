@@ -1,3 +1,4 @@
+cat > .gitignore <<'EOF'
 **/.terraform/*
 
 *.tfstate
@@ -31,3 +32,5 @@ __pycache__/
 
 terraform/bootstrap/modules/platform-dispatcher/build/
 terraform/bootstrap/modules/platform-dispatcher/dispatcher.zip
+EOF
+

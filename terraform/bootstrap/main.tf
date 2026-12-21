@@ -92,3 +92,25 @@ module "budget_alerts" {
     Component  = "finops"
   }
 }
+
+module "orchestration" {
+  source = "./modules/dynamodb"
+
+  tags = {
+    Team       = "platform"
+    CostCentre = "platform"
+    Service    = "orchestration"
+  }
+}
+
+module "platform_dispatcher" {
+  source                   = "./modules/platform-dispatcher"
+  permissions_boundary_arn = module.github_oidc.boundary_arn
+
+  tags = {
+    Team       = "platform"
+    Service    = "orchestration"
+    CostCentre = "platform"
+    Component  = "event-dispatcher"
+  }
+}

@@ -15,7 +15,17 @@ fi
 
 echo "::endgroup::"
 
-for dir in terraform/environments/dev terraform/environments/prod terraform/bootstrap terraform/modules/*/; do
+echo "::group::Package Lambda dispatcher"
+
+if ! bash scripts/package-dispatcher.sh; then
+  echo "::error::Lambda packaging failed."
+  echo "::endgroup::"
+  exit 1
+fi
+
+echo "::endgroup::"
+
+for dir in terraform/environments/dev terraform/environments/prod terraform/bootstrap terraform/repositories terraform/modules/*/; do
   [ -d "$dir" ] || continue
   dir="${dir%/}"
   echo "::group::validate $dir"

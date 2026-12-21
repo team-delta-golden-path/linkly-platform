@@ -44,8 +44,8 @@ module.exports = async ({ github, context, core }) => {
   const planText = plan === 'success' ? 'passed'
     : plan === 'skipped' ? (checksFailed ? 'not run, a check failed' : 'not run')
     : 'FAILED';
-  const planLinks = plan === 'skipped' ? '' : `${link('Plan (dev)', 'dev log')} / ${link('Plan (prod)', 'prod log')}`;
-  rows.push(`| Terraform plan (dev and prod) | ${planText} | ${planLinks} |`);
+  const planLinks = plan === 'skipped' ? '' : `${link('Plan (dev)', 'dev log')} / ${link('Plan (prod)', 'prod log')} / ${link('Plan (repositories)', 'repositories log')}`;
+  rows.push(`| Terraform plan (dev, prod and repositories) | ${planText} | ${planLinks} |`);
 
   const todo = [];
   for (const [name, r] of checks) {
@@ -63,4 +63,4 @@ module.exports = async ({ github, context, core }) => {
   const body = `${marker}\n### Terraform PR checks\n_Commit ${sha.slice(0, 7)} · [full run](${runUrl})_\n\n| Step | Result | Details |\n| --- | --- | --- |\n${rows.join('\n')}\n` +
     (todo.length ? `\n**What to do next**\n${todo.join('\n')}` : '\nAll checks passed.');
   await upsertComment({ github, context }, marker, body);
-};
+}

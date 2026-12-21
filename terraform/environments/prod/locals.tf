@@ -182,8 +182,4 @@ locals {
     )
   }
 
-  queue_urls = {
-    for name, queue in module.queue :
-    name => queue.queue_url
-  }
 }

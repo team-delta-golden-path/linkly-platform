@@ -1,0 +1,11 @@
+{
+  "queue": {
+    "module": "service-identity",
+    "default": "standard",
+    "types": {
+      "standard": {
+        "fifo_queue": false
+      }
+    }
+  }
+}

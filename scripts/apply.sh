@@ -15,14 +15,18 @@ stage="${1:-}"
 env="${2:-}"
 
 case "$env" in
-  dev | prod) ;;
+  dev | prod)
+    dir="terraform/environments/$env"
+    ;;
+  repositories)
+    dir="terraform/repositories"
+    ;;
   *)
-    echo "Usage: apply.sh latest|dev-first|init|plan|apply dev|prod" >&2
+    echo "Usage: apply.sh latest|dev-first|init|plan|apply dev|prod|repositories" >&2
     exit 2
     ;;
 esac
 
-dir="terraform/environments/$env"
 tmp="${RUNNER_TEMP:-/tmp}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 output="${GITHUB_OUTPUT:-/dev/stdout}"
@@ -46,7 +50,7 @@ fail() {
     if grep -q 'Error acquiring the state lock' "$file"; then
       echo "The state is locked. If no apply is running, a platform engineer needs to clear the stuck lock."
     elif [ "$what" = "apply" ]; then
-      echo "AWS may be partly changed. Terraform keeps what it created. Re-run the failed job if the error looks temporary (it plans again and carries on), otherwise fix it with a new reviewed PR."
+      echo "Resources may be partly changed. Terraform keeps what it created in state. Re-run the failed job if the error looks temporary (it plans again and carries on), otherwise fix it with a new reviewed PR."
     fi
   } >> "$summary"
   exit 1
@@ -170,7 +174,7 @@ case "$stage" in
     ;;
 
   *)
-    echo "Usage: apply.sh latest|dev-first|init|plan|apply dev|prod" >&2
+    echo "Usage: apply.sh latest|dev-first|init|plan|apply dev|prod|repositories" >&2
     exit 2
     ;;
 esac

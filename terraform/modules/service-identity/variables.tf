@@ -23,8 +23,14 @@ variable "tags" {
   type        = map(string)
 }
 
-variable "fifo_queue" {
-  description = "Make the service queue FIFO, which keeps messages in order. Choose it when the service is created: changing it later recreates the queue and loses its messages."
-  type        = bool
-  default     = false
+variable "resource_policies" {
+  description = "IAM policy statements granting access to provisioned service resources."
+
+  type = map(list(object({
+    Effect   = string
+    Action   = list(string)
+    Resource = list(string)
+  })))
+
+  default = {}
 }

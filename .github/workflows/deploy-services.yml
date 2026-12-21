@@ -1,0 +1,186 @@
+name: Deploy services (dev)
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Terraform apply (dev)
+      - Terraform apply (repositories)
+    types: [completed]
+    branches: [main]
+  repository_dispatch:
+    types: [image-ready]
+
+concurrency:
+  group: terraform-apply
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ready services
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+
+      - name: Install orchestration dependencies
+        run: python3 -m pip install boto3
+
+      - name: Log in to ECR
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Generate GitOps writer token
+        id: gitops
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.GITOPS_WRITER_APP_ID }}
+          private-key: ${{ secrets.GITOPS_WRITER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-gitops
+
+      - name: Checkout GitOps repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: team-delta-golden-path/linkly-gitops
+          ref: main
+          token: ${{ steps.gitops.outputs.token }}
+          path: gitops-repository
+
+      - name: Configure Git
+        run: |
+          git -C gitops-repository config user.name "linkly-gitops-writer[bot]"
+          git -C gitops-repository config user.email "linkly-gitops-writer[bot]@users.noreply.github.com"
+
+      - name: Discover images and deploy ready services
+        run: |
+          shopt -s nullglob
+
+          for config in terraform/services/dev/*.json; do
+            python3 scripts/orchestration.py initialise --config "$config"
+
+            record=$(python3 scripts/orchestration.py get --config "$config")
+
+            if [[ $(jq -r '.deployment_status' <<< "$record") != "pending" ]]; then
+              continue
+            fi
+
+            if [[ $(jq -r '.repository_status' <<< "$record") != "ready" ]]; then
+              continue
+            fi
+
+            if ! bash scripts/image-ready.sh "$config"; then
+              echo "::warning::Image verification has not succeeded for $config"
+              continue
+            fi
+
+            record=$(python3 scripts/orchestration.py get --config "$config")
+
+            if [[ $(jq -r '.infrastructure_status' <<< "$record") != "ready" ||
+                  $(jq -r '.image_status' <<< "$record") != "ready" ]]; then
+              continue
+            fi
+
+            bash scripts/deploy-service.sh \
+              "$config" \
+              "$GITHUB_WORKSPACE/gitops-repository"
+          done
+
+      - name: Discover deployments awaiting verification
+        id: verification
+        run: |
+          shopt -s nullglob
+          required=false
+
+          for config in terraform/services/dev/*.json; do
+            record=$(python3 scripts/orchestration.py get --config "$config")
+
+            if [[ $(jq -r '.infrastructure_status' <<< "$record") == "ready" &&
+                  $(jq -r '.deployment_status' <<< "$record") == "deployed" &&
+                  $(jq -r '.verification_status' <<< "$record") != "ready" ]]; then
+              required=true
+              break
+            fi
+          done
+
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+
+      - name: Join the tailnet
+        if: steps.verification.outputs.required == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+
+      - name: Configure Kubernetes access
+        if: steps.verification.outputs.required == 'true'
+        run: |
+          aws eks update-kubeconfig \
+            --name linkly-eks-dev \
+            --region eu-west-2
+
+      - name: Verify deployed services
+        if: steps.verification.outputs.required == 'true'
+        run: bash scripts/verify-services.sh
+
+      - name: Retrieve reporting credentials
+        id: reporting-credentials
+        if: ${{ !cancelled() }}
+        run: |
+          credentials=$(aws secretsmanager get-secret-value \
+            --secret-id linkly/bootstrap/platform-dispatcher \
+            --query SecretString \
+            --output text)
+
+          app_id=$(jq -er '.app_id' <<< "$credentials")
+          private_key=$(jq -er '.private_key' <<< "$credentials")
+
+          while IFS= read -r line; do
+            echo "::add-mask::$line"
+          done <<< "$private_key"
+
+          delimiter=$(openssl rand -hex 16)
+
+          {
+            echo "app-id=$app_id"
+            echo "private-key<<$delimiter"
+            echo "$private_key"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Generate reporting token
+        id: reporting
+        if: ${{ !cancelled() && steps.reporting-credentials.outcome == 'success' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ steps.reporting-credentials.outputs.app-id }}
+          private-key: ${{ steps.reporting-credentials.outputs.private-key }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-golden-path
+          permission-issues: write
+
+      - name: Report service request status
+        if: ${{ !cancelled() && steps.reporting.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.reporting.outputs.token }}
+        run: bash scripts/report-services.sh

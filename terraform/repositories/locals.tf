@@ -18,4 +18,31 @@ locals {
       id   = repository.repository_id
     }
   }
+
+  account_id    = data.aws_caller_identity.current.account_id
+  github_org_id = "362832112"
+
+  oidc_provider_arn = "arn:aws:iam::${local.account_id}:oidc-provider/token.actions.githubusercontent.com"
+
+  permissions_boundary_arn = "arn:aws:iam::${local.account_id}:policy/pipeline-permissions-boundary"
+
+  publishing_roles = {
+    for name, service in local.services :
+    name => {
+      role_name = "linkly-ecr-push-${name}"
+
+      github_repos = {
+        (name) = tostring(local.repositories[name].id)
+      }
+
+      repository_names = toset([name])
+
+      tags = {
+        Team       = service.team
+        Service    = name
+        CostCentre = service.costCentre
+        Component  = "identity"
+      }
+    }
+  }
 }

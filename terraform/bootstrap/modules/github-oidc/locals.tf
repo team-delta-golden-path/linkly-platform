@@ -7,4 +7,10 @@ locals {
   pipeline_policy_arn = "arn:aws:iam::${local.account_id}:policy/${var.role_name}-permissions"
   state_object_arns   = [for arn in var.state_bucket_arns : "${arn}/*"]
   state_lock_arns     = [for arn in var.state_bucket_arns : "${arn}/*.tflock"]
+  service_bucket_arns = [
+    "arn:aws:s3:::linkly-*-dev-*",
+    "arn:aws:s3:::linkly-*-dev-*/*",
+    "arn:aws:s3:::linkly-*-prod-*",
+    "arn:aws:s3:::linkly-*-prod-*/*"
+  ]
 }

@@ -37,6 +37,12 @@ resource "aws_iam_policy" "boundary" {
         Resource = local.state_lock_arns
       },
       {
+        Sid      = "ServiceBuckets"
+        Effect   = "Allow"
+        Action   = ["s3:*"]
+        Resource = local.service_bucket_arns
+      },
+      {
         Sid      = "AllowIam"
         Effect   = "Allow"
         Action   = ["iam:*"]
@@ -159,6 +165,12 @@ resource "aws_iam_policy" "pipeline" {
         Effect   = "Allow"
         Action   = ["s3:DeleteObject"]
         Resource = local.state_lock_arns
+      },
+      {
+        Sid      = "ServiceBuckets"
+        Effect   = "Allow"
+        Action   = ["s3:*"]
+        Resource = local.service_bucket_arns
       },
       {
         Effect   = "Allow"

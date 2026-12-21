@@ -25,3 +25,9 @@ terraform.rc
 !.env.example
 
 .terraform.tfstate.lock.info
+
+__pycache__/
+*.pyc
+
+terraform/bootstrap/modules/platform-dispatcher/build/
+terraform/bootstrap/modules/platform-dispatcher/dispatcher.zip

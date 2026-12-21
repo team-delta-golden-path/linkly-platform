@@ -1,53 +1,17 @@
-module "queue" {
-  source = "../queue"
-
-  service     = var.service
-  environment = var.environment
-  fifo_queue  = var.fifo_queue
-  tags        = var.tags
-}
-
 resource "aws_iam_role" "this" {
   name                 = "svc-${var.service}-${var.environment}"
   permissions_boundary = var.permissions_boundary_arn
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Principal = {
-          Service = "pods.eks.amazonaws.com"
-        }
-        Action = ["sts:AssumeRole", "sts:TagSession"]
-      }
-    ]
-  })
+  assume_role_policy   = local.assume_role_policy
 
   tags = var.tags
 }
 
 resource "aws_iam_role_policy" "this" {
-  name = "svc-${var.service}-${var.environment}-queue"
-  role = aws_iam_role.this.id
+  for_each = var.resource_policies
 
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Action = [
-          "sqs:SendMessage",
-          "sqs:ReceiveMessage",
-          "sqs:DeleteMessage",
-          "sqs:ChangeMessageVisibility",
-          "sqs:GetQueueAttributes",
-          "sqs:GetQueueUrl"
-        ]
-        Resource = module.queue.queue_arn
-      }
-    ]
-  })
+  name   = "svc-${var.service}-${var.environment}-${each.key}"
+  role   = aws_iam_role.this.id
+  policy = local.resource_policies[each.key]
 }
 
 resource "aws_eks_pod_identity_association" "this" {
@@ -58,3 +22,4 @@ resource "aws_eks_pod_identity_association" "this" {
 
   tags = var.tags
 }
+

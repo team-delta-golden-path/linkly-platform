@@ -6,6 +6,11 @@ terraform {
       source  = "integrations/github"
       version = "~> 6.0"
     }
+
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 6.0"
+    }
   }
 }
 
@@ -17,4 +22,8 @@ provider "github" {
     installation_id = var.github_app_installation_id
     pem_file        = var.github_app_private_key
   }
+}
+
+provider "aws" {
+  region = "eu-west-2"
 }

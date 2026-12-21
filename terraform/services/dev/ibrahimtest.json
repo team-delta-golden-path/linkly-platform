@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "service": "ibrahimtest",
+  "team": "links",
+  "costCentre": "links",
+  "environment": "dev",
+  "request": {
+    "issue": 40,
+    "requester": "iali-11"
+  },
+  "source": {
+    "type": "repository",
+    "repository": "team-delta-golden-path/linkly-service-template",
+    "commit": "4566ba070920b9cde89720b63d7b7f76867c0141"
+  },
+  "resources": {
+    "queue": {
+      "type": "standard"
+    }
+  }
+}

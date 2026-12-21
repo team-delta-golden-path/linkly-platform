@@ -22,3 +22,15 @@ variable "tags" {
   description = "Tags for every resource. Should include Team, Service and CostCentre."
   type        = map(string)
 }
+
+variable "resource_policies" {
+  description = "IAM policy statements granting access to provisioned service resources."
+
+  type = map(list(object({
+    Effect   = string
+    Action   = list(string)
+    Resource = list(string)
+  })))
+
+  default = {}
+}

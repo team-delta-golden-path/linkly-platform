@@ -124,8 +124,19 @@ locals {
 
   queue_services = {
     for name, config in local.services :
-    name => config
+    name => {
+      fifo_queue = try(
+        local.resource_catalogue.queue.types[config.resources.queue.type].fifo_queue,
+        false
+      )
+    }
     if contains(try(keys(config.resources), []), "queue")
+  }
+
+  identity_services = {
+    for name, config in local.services :
+    name => config
+    if length(try(keys(config.resources), [])) > 0
   }
 
   # Resource tagging
@@ -138,5 +149,41 @@ locals {
       CostCentre  = try(config.costCentre, "")
       Environment = var.environment
     }
+  }
+
+  # Resource permissions
+
+  queue_actions = [
+    "sqs:SendMessage",
+    "sqs:ReceiveMessage",
+    "sqs:DeleteMessage",
+    "sqs:ChangeMessageVisibility",
+    "sqs:GetQueueAttributes",
+    "sqs:GetQueueUrl"
+  ]
+
+  queue_policies = {
+    for name, queue in module.queue :
+    name => {
+      queue = [
+        {
+          Effect   = "Allow"
+          Action   = local.queue_actions
+          Resource = [queue.queue_arn]
+        }
+      ]
+    }
+  }
+
+  service_policies = {
+    for name, config in local.identity_services :
+    name => merge(
+      lookup(local.queue_policies, name, {})
+    )
+  }
+
+  queue_urls = {
+    for name, queue in module.queue :
+    name => queue.queue_url
   }
 }

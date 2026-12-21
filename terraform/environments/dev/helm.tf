@@ -96,6 +96,18 @@ resource "helm_release" "external_secrets" {
   depends_on = [helm_release.node_pool]
 }
 
+# Install 2 for External Secrets: the store. It must come after ESO, because Helm
+# cannot create a ClusterSecretStore in the same install as the CRDs that define it.
+resource "helm_release" "secret_store" {
+  name      = "secret-store"
+  chart     = "${path.module}/charts/secret-store"
+  namespace = "external-secrets"
+
+  values = [file("${path.module}/values/secret-store.yaml")]
+
+  depends_on = [helm_release.external_secrets]
+}
+
 resource "helm_release" "fluent_bit" {
   name             = "fluent-bit"
   repository       = "https://fluent.github.io/helm-charts"
@@ -124,6 +136,17 @@ resource "helm_release" "kyverno" {
   depends_on = [helm_release.node_pool]
 }
 
+# Kyverno policies (TEAMDELTA-74). Separate install, because the policy types only exist once Kyverno is installed.
+resource "helm_release" "kyverno_policies" {
+  name      = "kyverno-policies"
+  chart     = "${path.module}/charts/kyverno-policies"
+  namespace = "kyverno"
+
+  values = [file("${path.module}/values/kyverno-policies.yaml")]
+
+  depends_on = [helm_release.kyverno]
+}
+
 resource "helm_release" "monitoring" {
   name             = "kube-prometheus-stack"
   repository       = "https://prometheus-community.github.io/helm-charts"
@@ -142,7 +165,8 @@ resource "helm_release" "monitoring" {
 # Argo CD (TEAMDELTA-51)
 # ---------------------------------------------------------------------------
 
-# Install 1: Argo CD. Repo access is added separately, through External Secrets (ADR-0009).
+# Install 1: Argo CD. Repo access comes from an ExternalSecret in its values,
+# so the store must exist first (ADR-0009).
 resource "helm_release" "argocd" {
   name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"
@@ -156,7 +180,7 @@ resource "helm_release" "argocd" {
     environment = var.environment
   })]
 
-  depends_on = [helm_release.node_pool, helm_release.gateway_api_crds]
+  depends_on = [helm_release.node_pool, helm_release.gateway_api_crds, helm_release.secret_store]
 }
 
 # Install 2: the services fence. It must come after Argo CD, because Helm

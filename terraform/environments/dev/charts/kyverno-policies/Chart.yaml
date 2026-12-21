@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kyverno-policies
+description: Kyverno policies that only allow signed images from our ECR in service namespaces (TEAMDELTA-74, ADR-0011)
+type: application
+version: 0.1.0

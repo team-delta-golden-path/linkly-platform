@@ -59,7 +59,7 @@ The plan is saved to a file and then applied. AWS gets exactly what that plan sh
 
 Merges can land close together. Terraform keeps a record of what it has built (the state) and puts a lock on it while it works. If two applies ran together, they would fight over that record. A queue (`concurrency`) makes the second one wait. GitHub keeps only one waiting run, and a newer one replaces an older one. That is fine, because every run applies all of `main`, so nothing is lost.
 
-The dev workflow, the prod workflow and the "Terraform destroy (dev)" workflow share one queue, so none of them can overlap.
+The dev and prod apply workflows and the "Terraform destroy (dev)" and "Terraform destroy (prod)" workflows share one queue, so none of them can overlap.
 
 ### Old runs are skipped (the stale check)
 
@@ -79,7 +79,7 @@ The question is asked inside the job, not in a separate job. "Re-run failed jobs
 
 Each run plans its environment from the code on `main` and applies the difference. If nothing changed, the plan is empty and nothing is applied. If something is missing in AWS that `main` describes, the plan creates it.
 
-This means a merge rebuilds dev if it has been torn down. If dev was destroyed with the "Terraform destroy (dev)" workflow, the next merge that changes `terraform/` plans everything for dev again, including EKS and NAT gateways, and applies it. There is no check that stops this. Prod is not affected, because prod never applies on a merge.
+This means a merge rebuilds dev if it has been torn down. If dev was destroyed with the "Terraform destroy (dev)" workflow, the next merge that changes `terraform/` plans everything for dev again, including EKS and NAT gateways, and applies it. There is no check that stops this. Prod is not affected, because prod never applies on a merge. After "Terraform destroy (prod)", prod stays down until someone runs **Terraform apply (prod)** again.
 
 ### The job stops after 50 minutes
 
@@ -90,6 +90,12 @@ The AWS login lasts 1 hour and cannot be renewed. If a job ran longer, the login
 **Terraform apply (dev)** can also be started from the Actions tab on `main`. It works the same as a merge: it plans dev from `main` and applies whatever is different. Use it to bring dev back after the destroy workflow, or to apply `main` on demand. A manual dev run does not post a PR comment. Read the results in the run summary.
 
 If bootstrap was torn down, apply it first by hand with SSO. The pipeline cannot do this, because it needs the role that bootstrap creates. See `terraform/bootstrap/README.md`.
+
+## Destroy prod
+
+Prod is torn down by hand once a test is finished, so it does not run up the bill. Open **Actions**, then **Terraform destroy (prod)**, then **Run workflow**, choose `main` and type `destroy-prod`.
+
+It joins the tailnet first, because the prod EKS API is private. It then checks the code, saves a destroy plan, writes it in the run summary, and destroys exactly that plan. Run **Check nothing is running** afterwards to confirm nothing billable is left.
 
 ## When a run fails
 
@@ -112,7 +118,7 @@ If dev fails, prod is blocked until dev has been applied successfully with the s
 
 A lock gets stuck only if a run is killed before Terraform can release it, for example by a timeout. The next run then fails with "Error acquiring the state lock".
 
-1. **Check no apply is running.** In GitHub, open **Actions** and look at **Terraform apply (dev)**, **Terraform apply (prod)** and **Terraform destroy (dev)** for runs that are In progress or Queued. Clearing a lock during a live apply could let two things write the state at once.
+1. **Check no apply is running.** In GitHub, open **Actions** and look at **Terraform apply (dev)**, **Terraform apply (prod)**, **Terraform destroy (dev)** and **Terraform destroy (prod)** for runs that are in progress or Queued. Clearing a lock during a live apply could let two things write the state at once.
 2. **Check the lock is old.** Open the failed run's log. The error shows the lock ID, who holds it and when it was created. If it was created longer ago than the 50-minute job limit, the run that held it is gone.
 3. **Remove the lock.** Log in with SSO, then run the following for the environment with the problem (use `prod` for prod):
 

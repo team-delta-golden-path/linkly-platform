@@ -1,0 +1,5 @@
+apiVersion: v2
+name: secret-store
+description: ClusterSecretStore for AWS Secrets Manager, used by External Secrets (ADR-0009)
+type: application
+version: 0.1.0

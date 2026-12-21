@@ -73,3 +73,24 @@ variable "cluster_name" {
   description = "Name of the EKS cluster. Must differ from dev because both share one AWS account"
   type        = string
 }
+
+variable "tailscale_auth_key_secret_name" {
+  description = "Secrets Manager secret holding the Tailscale auth key for the subnet router"
+  type        = string
+}
+
+variable "tailscale_router_tags" {
+  description = "Tags for the Tailscale subnet router resources"
+  type        = map(string)
+}
+
+variable "services" {
+  description = "Services in this environment. queue = true gives the service its own SQS queue and AWS role"
+
+  type = map(object({
+    team        = string
+    cost_centre = string
+    queue       = optional(bool, false)
+    fifo_queue  = optional(bool, false)
+  }))
+}

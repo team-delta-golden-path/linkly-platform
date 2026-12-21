@@ -58,33 +58,22 @@ module "eks" {
   depends_on = [module.iam]
 }
 
-module "demo_svc_identity" {
+module "service_identity" {
   source = "../../modules/service-identity"
 
-  service                  = "demo-svc"
+  for_each = { for name, svc in var.services : name => svc if svc.queue }
+
+  service                  = each.key
   environment              = var.environment
   cluster_name             = module.eks.cluster_name
   permissions_boundary_arn = var.permissions_boundary_arn
+  fifo_queue               = each.value.fifo_queue
 
   tags = {
-    Team       = "platform"
-    Service    = "demo-svc"
-    CostCentre = "platform"
-  }
-}
-
-module "other_svc_identity" {
-  source = "../../modules/service-identity"
-
-  service                  = "other-svc"
-  environment              = var.environment
-  cluster_name             = module.eks.cluster_name
-  permissions_boundary_arn = var.permissions_boundary_arn
-
-  tags = {
-    Team       = "platform"
-    Service    = "other-svc"
-    CostCentre = "platform"
+    Team        = each.value.team
+    Service     = each.key
+    Environment = var.environment
+    CostCentre  = each.value.cost_centre
   }
 }
 

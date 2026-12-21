@@ -79,7 +79,7 @@ access_entries = {
     principal_arn = "arn:aws:iam::338598051212:role/github-actions-pipeline-plan"
     policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
     access_scope  = "namespace"
-    namespaces    = ["traefik", "cert-manager"]
+    namespaces    = ["traefik", "cert-manager", "external-dns", "external-secrets", "fluent-bit", "kyverno", "node-pools"]
   }
 }
 
@@ -91,3 +91,26 @@ eks_tags = {
 }
 
 permissions_boundary_arn = "arn:aws:iam::338598051212:policy/pipeline-permissions-boundary"
+
+tailscale_auth_key_secret_name = "linkly/prod/tailscale-auth-key"
+
+tailscale_router_tags = {
+  Team       = "platform"
+  Service    = "platform"
+  CostCentre = "platform"
+  Component  = "remote-access"
+}
+
+services = {
+  demo-svc = {
+    team        = "platform"
+    cost_centre = "platform"
+    queue       = true
+  }
+
+  other-svc = {
+    team        = "platform"
+    cost_centre = "platform"
+    queue       = true
+  }
+}

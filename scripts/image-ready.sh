@@ -1,60 +1,55 @@
 #!/usr/bin/env bash
+
 set -Eeuo pipefail
 
 config="${1:?Service configuration required}"
-digest="${2:?Image digest required}"
-source_commit="${3:?Expected build commit required}"
 
 service=$(jq -er '.service' "$config")
 
-if [[ ! "$service" =~ ^[a-z][a-z0-9-]{2,29}$ ]]; then
-  echo "Invalid service name."
+[[ "$service" =~ ^[a-z][a-z0-9-]{2,29}$ ]]
+
+python3 scripts/orchestration.py initialise --config "$config"
+
+record=$(python3 scripts/orchestration.py get --config "$config")
+
+if [[ $(jq -r '.image_status' <<< "$record") == "ready" ]]; then
+  exit 0
+fi
+
+if [[ $(jq -r '.repository_status' <<< "$record") != "ready" ]]; then
+  echo "Repository provisioning is pending for $service."
+  exit 0
+fi
+
+source_commit=$(jq -er '.expected_commit' <<< "$record")
+
+[[ "$source_commit" =~ ^[a-f0-9]{40}$ ]]
+
+if ! result=$(aws ecr describe-images \
+  --repository-name "$service" \
+  --image-ids "imageTag=$source_commit" \
+  --region eu-west-2 \
+  --output json 2>&1); then
+
+  if [[ "$result" == *ImageNotFoundException* ||
+        "$result" == *RepositoryNotFoundException* ]]; then
+    echo "Image publishing is pending for $service."
+    exit 0
+  fi
+
+  echo "$result" >&2
   exit 1
 fi
 
-if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-  echo "Invalid image digest."
-  exit 1
-fi
+digest=$(jq -er '.imageDetails[0].imageDigest' <<< "$result")
 
-if [[ ! "$source_commit" =~ ^[a-f0-9]{40}$ ]]; then
-  echo "Invalid source commit."
-  exit 1
-fi
-
-registry="338598051212.dkr.ecr.eu-west-2.amazonaws.com"
-repository="$registry/$service"
-image="$repository@$digest"
-
-identity="https://github.com/team-delta-golden-path/linkly-workflows/.github/workflows/build.yml@refs/tags/v2.0.2"
-issuer="https://token.actions.githubusercontent.com"
-
-echo "Verifying image signature for $service."
-
-cosign verify \
-  --certificate-identity "$identity" \
-  --certificate-oidc-issuer "$issuer" \
-  --certificate-github-workflow-repository "team-delta-golden-path/$service" \
-  --certificate-github-workflow-sha "$source_commit" \
-  "$image"
-
-echo "Verifying SBOM attestation for $service."
-
-cosign verify-attestation \
-  --certificate-identity "$identity" \
-  --certificate-oidc-issuer "$issuer" \
-  --certificate-github-workflow-repository "team-delta-golden-path/$service" \
-  --certificate-github-workflow-sha "$source_commit" \
-  --type spdxjson \
-  "$image"
-
-python3 scripts/orchestration.py initialise \
-  --config "$config"
+bash scripts/verify-image.sh "$service" "$digest" "$source_commit"
 
 python3 scripts/orchestration.py update \
   --config "$config" \
   --component image \
   --status ready \
-  --image-digest "$digest"
+  --image-digest "$digest" \
+  --expected-commit "$source_commit"
 
-echo "Image readiness recorded for $service."
+echo "Verified image for $service: $digest"

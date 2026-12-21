@@ -43,6 +43,7 @@ resource "aws_iam_role_policy" "ecr_push" {
         Sid    = "PushAndPullImages"
         Effect = "Allow"
         Action = [
+          "ecr:CreateRepository",
           "ecr:BatchCheckLayerAvailability",
           "ecr:BatchGetImage",
           "ecr:GetDownloadUrlForLayer",

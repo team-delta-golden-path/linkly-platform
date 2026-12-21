@@ -110,7 +110,7 @@ jobs:
           shopt -s nullglob
 
           for config in terraform/services/dev/*.json; do
-            bash scripts/initialise-repository.sh "$config" "$TEMPLATE_COMMIT"
+            expected_commit=$(bash scripts/initialise-repository.sh "$config" "$TEMPLATE_COMMIT")
 
             service=$(jq -er '.service' "$config")
 
@@ -121,7 +121,8 @@ jobs:
               --config "$config" \
               --component repository \
               --status ready \
-              --repository-url "https://github.com/${GITHUB_REPOSITORY_OWNER}/${service}"
+              --repository-url "https://github.com/${GITHUB_REPOSITORY_OWNER}/${service}" \
+              --expected-commit "$expected_commit"
           done
 
   summary:

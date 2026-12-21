@@ -29,7 +29,6 @@ module "ecr_push_role" {
 
   github_repos = {
     "linkly-service-template" = "1482667202"
-    "linkly-shortener"        = "1504289896"
   }
 
   tags = {
@@ -42,7 +41,7 @@ module "ecr_push_role" {
 
 module "ecr" {
   source                = "./modules/ecr"
-  repository_names      = ["linkly-service-template", "linkly-shortener"]
+  repository_names      = ["linkly-service-template"]
   tagged_images_to_keep = 50
 
   tags = {
@@ -100,5 +99,17 @@ module "orchestration" {
     Team       = "platform"
     CostCentre = "platform"
     Service    = "orchestration"
+  }
+}
+
+module "platform_dispatcher" {
+  source                   = "./modules/platform-dispatcher"
+  permissions_boundary_arn = module.github_oidc.boundary_arn
+
+  tags = {
+    Team       = "platform"
+    Service    = "orchestration"
+    CostCentre = "platform"
+    Component  = "event-dispatcher"
   }
 }

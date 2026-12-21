@@ -31,10 +31,10 @@ fi
 generation=$(jq -er '.infra_generation' <<< "$claim")
 attempt=$(jq -er '.deployment_attempt' <<< "$claim")
 digest=$(jq -er '.image_digest' <<< "$claim")
+source_commit=$(jq -er '.expected_commit' <<< "$claim")
 
 registry="338598051212.dkr.ecr.eu-west-2.amazonaws.com"
 repository="$registry/$service"
-image="$repository@$digest"
 
 python3 scripts/orchestration.py start \
   --config "$config" \
@@ -55,10 +55,7 @@ report_failure() {
 
 trap report_failure ERR
 
-cosign verify \
-  --certificate-identity-regexp "^https://github.com/team-delta-golden-path/${service}/.github/workflows/[^/]+@refs/heads/main$" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  "$image"
+bash scripts/verify-image.sh "$service" "$digest" "$source_commit"
 
 directory="$gitops/$environment/$service"
 
@@ -98,4 +95,4 @@ python3 scripts/orchestration.py complete \
 
 trap - ERR
 
-echo "GitOps deployment submitted for $service."
+echo "GitOps deployment submitted for $service."v

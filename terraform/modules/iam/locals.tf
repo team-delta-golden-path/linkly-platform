@@ -17,7 +17,6 @@ locals {
 
   # One Pod Identity role per add-on, built from these policies in main.tf
   addon_policies = {
-    cert-manager     = data.aws_iam_policy_document.cert_manager_dns.json
     external-secrets = data.aws_iam_policy_document.external_secrets.json
     fluent-bit       = data.aws_iam_policy_document.fluent_bit.json
     kyverno          = data.aws_iam_policy_document.kyverno.json

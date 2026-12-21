@@ -57,7 +57,6 @@ resource "helm_release" "traefik" {
     nlb_dns_name               = module.nlb.dns_name
     websecure_target_group_arn = module.nlb.target_group_arns["websecure"]
     web_target_group_arn       = module.nlb.target_group_arns["web"]
-    hosted_zone_id             = data.aws_route53_zone.platform.zone_id
     domain_name                = var.domain_name
     environment                = var.environment
   })]

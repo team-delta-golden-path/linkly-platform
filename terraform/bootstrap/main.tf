@@ -114,3 +114,17 @@ module "platform_dispatcher" {
     Component  = "event-dispatcher"
   }
 }
+
+module "acm" {
+  source = "./modules/acm"
+
+  domain_name    = "delta.tm-ibrahimali.com"
+  hosted_zone_id = module.route53.delta_zone_id
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "certificates"
+  }
+}

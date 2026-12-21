@@ -34,6 +34,7 @@ module "nlb" {
   nlb_security_group_id = module.vpc.nlb_security_group_id
   nlb_tags              = var.nlb_tags
   cluster_name          = module.eks.cluster_name
+  certificate_arn       = data.aws_acm_certificate.public.arn
 }
 
 module "eks" {

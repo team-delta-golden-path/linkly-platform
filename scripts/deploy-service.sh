@@ -95,4 +95,4 @@ python3 scripts/orchestration.py complete \
 
 trap - ERR
 
-echo "GitOps deployment submitted for $service."v
+echo "GitOps deployment submitted for $service."

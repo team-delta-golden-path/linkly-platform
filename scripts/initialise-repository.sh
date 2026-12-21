@@ -116,4 +116,4 @@ git -C "$workdir/repository" remote add origin \
 git -C "$workdir/repository" push origin main >&2
 
 echo "Successfully initialised $destination" >&2
-echo "$initial_commit"v
+echo "$initial_commit"

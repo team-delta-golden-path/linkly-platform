@@ -1,3 +1,5 @@
 
 __pycache__/
 *.pyc
+terraform/bootstrap/modules/platform-dispatcher/build/
+terraform/bootstrap/modules/platform-dispatcher/dispatcher.zip

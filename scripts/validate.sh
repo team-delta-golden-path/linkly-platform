@@ -42,4 +42,4 @@ done
 
 bash scripts/standards.sh || fail=1
 
-exit "$fail"v
+exit "$fail"

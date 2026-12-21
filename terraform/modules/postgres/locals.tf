@@ -1,6 +1,7 @@
 locals {
-  identifier = "${var.service}-${var.environment}"
-  db_name    = replace(var.service, "-", "_")
+  identifier                = "${var.service}-${var.environment}"
+  db_name                   = replace(var.service, "-", "_")
+  final_snapshot_identifier = "${var.service}-${var.environment}-final-${formatdate("YYYYMMDDhhmmss", timestamp())}"
 
   instance_classes = {
     small  = "db.t4g.micro"

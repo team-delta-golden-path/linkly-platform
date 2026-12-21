@@ -53,7 +53,12 @@ resource "aws_db_instance" "this" {
 
   deletion_protection       = var.deletion_protection_enabled
   skip_final_snapshot       = !var.final_snapshot_enabled
-  final_snapshot_identifier = "${local.identifier}-final"
+  final_snapshot_identifier = local.final_snapshot_identifier
 
   tags = var.tags
+
+  lifecycle {
+    # timestamp() changes every plan, so keep the snapshot name set when the database was created
+    ignore_changes = [final_snapshot_identifier]
+  }
 }

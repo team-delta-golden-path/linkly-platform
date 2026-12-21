@@ -40,7 +40,7 @@ variable "allowed_security_group_id" {
 }
 
 variable "deletion_protection_enabled" {
-  description = "Stop the database being deleted until this is switched off. True in prod, false in dev."
+  description = "Stop the database being deleted until this is switched off."
   type        = bool
 }
 

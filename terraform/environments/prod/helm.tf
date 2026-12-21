@@ -57,7 +57,6 @@ resource "helm_release" "traefik" {
     nlb_dns_name               = module.nlb.dns_name
     websecure_target_group_arn = module.nlb.target_group_arns["websecure"]
     web_target_group_arn       = module.nlb.target_group_arns["web"]
-    hosted_zone_id             = data.aws_route53_zone.platform.zone_id
     domain_name                = var.domain_name
     environment                = var.environment
   })]
@@ -134,6 +133,17 @@ resource "helm_release" "kyverno" {
   values = [file("${path.module}/values/kyverno.yaml")]
 
   depends_on = [helm_release.node_pool]
+}
+
+# Kyverno policies (TEAMDELTA-74). Separate install, because the policy types only exist once Kyverno is installed.
+resource "helm_release" "kyverno_policies" {
+  name      = "kyverno-policies"
+  chart     = "${path.module}/charts/kyverno-policies"
+  namespace = "kyverno"
+
+  values = [file("${path.module}/values/kyverno-policies.yaml")]
+
+  depends_on = [helm_release.kyverno]
 }
 
 resource "helm_release" "monitoring" {

@@ -1,9 +1,6 @@
 crds:
   enabled: true
-  keep: true # deleting the release doesn't delete every certificate
+  keep: true
 
 serviceAccount:
-  name: cert-manager # must match the Pod Identity association
-
-# The ACME account key is stored in certs, which the plan role can't read
-clusterResourceNamespace: certs
+  name: cert-manager

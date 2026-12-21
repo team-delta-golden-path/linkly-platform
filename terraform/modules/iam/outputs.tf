@@ -14,6 +14,6 @@ output "node_role_name" {
 }
 
 output "addon_role_arns" {
-  description = "Add-on IAM role ARNs by name (cert-manager, external-secrets, fluent-bit, kyverno), for their EKS Pod Identity associations"
+  description = "Add-on IAM role ARNs for their EKS Pod Identity associations"
   value       = { for name, role in aws_iam_role.addon : name => role.arn }
 }

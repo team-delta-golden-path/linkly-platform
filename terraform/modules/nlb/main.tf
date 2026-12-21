@@ -17,11 +17,13 @@ resource "aws_lb_target_group" "traefik" {
 
   name        = "${var.environment}-traefik-${each.key}"
   port        = each.value.target_port
-  protocol    = "TCP"
+  protocol    = each.value.protocol
   target_type = "ip"
   vpc_id      = var.vpc_id
 
-  tags = merge(var.nlb_tags, { "eks:eks-cluster-name" = var.cluster_name })
+  tags = merge(var.nlb_tags, {
+    "eks:eks-cluster-name" = var.cluster_name
+  })
 }
 
 resource "aws_lb_listener" "traefik" {
@@ -29,7 +31,9 @@ resource "aws_lb_listener" "traefik" {
 
   load_balancer_arn = aws_lb.this.arn
   port              = each.value.listener_port
-  protocol          = "TCP"
+  protocol          = each.value.protocol
+  certificate_arn   = each.value.certificate_arn
+  ssl_policy        = each.value.ssl_policy
 
   default_action {
     type             = "forward"

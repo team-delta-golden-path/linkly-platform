@@ -8,7 +8,7 @@ failed=0
 for config in terraform/services/dev/*.json; do
   record=$(python3 scripts/orchestration.py get --config "$config")
 
-  if [[ $(jq -r '.infra_status' <<< "$record") != "ready" ||
+  if [[ $(jq -r '.infrastructure_status' <<< "$record") != "ready" ||
         $(jq -r '.deployment_status' <<< "$record") != "deployed" ||
         $(jq -r '.verification_status' <<< "$record") == "ready" ]]; then
     continue

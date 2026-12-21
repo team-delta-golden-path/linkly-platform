@@ -29,3 +29,21 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "permissions_boundary_arn" {
+  description = "ARN of the permissions boundary attached to the publishing role."
+  type        = string
+  default     = null
+}
+
+variable "repository_names" {
+  description = "Names of ECR repositories the role can access."
+  type        = set(string)
+  default     = ["*"]
+}
+
+variable "aws_region" {
+  description = "AWS region containing the ECR repositories."
+  type        = string
+  default     = "*"
+}

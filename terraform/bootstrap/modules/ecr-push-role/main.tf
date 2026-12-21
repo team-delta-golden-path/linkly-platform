@@ -1,6 +1,7 @@
 resource "aws_iam_role" "ecr_push" {
-  name = var.role_name
-  tags = var.tags
+  name                 = var.role_name
+  permissions_boundary = var.permissions_boundary_arn
+  tags                 = var.tags
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -52,7 +53,7 @@ resource "aws_iam_role_policy" "ecr_push" {
           "ecr:DescribeRepositories",
           "ecr:DescribeImages"
         ]
-        Resource = "arn:aws:ecr:*:${local.account_id}:repository/*"
+        Resource = local.repository_arns
       }
     ]
   })

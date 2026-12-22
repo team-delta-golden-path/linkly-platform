@@ -25,7 +25,7 @@ extraObjects:
           namespace: traefik
           sectionName: websecure # the HTTPS listener
       hostnames:
-        - "argocd.${environment}.${domain_name}" # matches the wildcard cert, ExternalDNS adds the record
+        - "argocd.${domain_name}" # matches the wildcard cert, ExternalDNS adds the record
       rules:
         - matches:
             - path:

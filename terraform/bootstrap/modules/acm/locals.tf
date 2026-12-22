@@ -1,11 +1,8 @@
 locals {
-  certificate_domains = merge(
-    {
-      for environment in var.environments :
-      environment => "*.${environment}.${var.domain_name}"
-    },
-    { "prod-root" = "*.${var.domain_name}" }
-  )
+  certificate_domains = {
+    "dev"       = "*.dev.${var.domain_name}"
+    "prod-root" = "*.${var.domain_name}"
+  }
 
   validation_records = {
     for environment, certificate in aws_acm_certificate.this :

@@ -13,16 +13,11 @@ serviceAccount:
 sources:
   - gateway-httproute
 
-# domainFilters picks the hosted zone ExternalDNS may write to, so it must be the real zone (delta.tm-ibrahimali.com).
-# Filtering on dev.delta... matched no zone, so every record was dropped.
+# Dev may only create *.dev names. The pattern must also match the zone itself (delta.tm-ibrahimali.com), or every record is dropped.
 # Dev and prod share this zone. txtOwnerId keeps them apart: each cluster only changes or deletes records it owns.
-domainFilters:
-  - "${domain_name}"
+extraArgs:
+  - '--regex-domain-filter=^(.+\.dev\.)?${replace(domain_name, ".", "\\.")}$'
 txtOwnerId: "${cluster_name}"
-
-# Dev stays out of prod's subdomain, so it can never create a *.prod name
-excludeDomains:
-  - "prod.${domain_name}"
 
 # Delete records when their HTTPRoute is deleted. Safe because domainFilters keeps it in our zone and txtOwnerId limits it to its own records.
 policy: sync

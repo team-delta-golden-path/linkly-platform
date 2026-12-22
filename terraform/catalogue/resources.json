@@ -7,5 +7,31 @@
         "fifo_queue": false
       }
     }
+  },
+  "bucket": {
+    "module": "bucket",
+    "default": "standard",
+    "types": {
+      "standard": {},
+      "versioned": {}
+    }
+  },
+  "dynamodb": {
+    "module": "dynamodb",
+    "default": "small",
+    "tiers": {
+      "small": {},
+      "medium": {},
+      "large": {}
+    }
+  },
+  "postgres": {
+    "module": "postgres",
+    "default": "small",
+    "tiers": {
+      "small": {},
+      "medium": {},
+      "large": {}
+    }
   }
 }

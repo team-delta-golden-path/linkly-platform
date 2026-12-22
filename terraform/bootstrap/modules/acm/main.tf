@@ -11,7 +11,7 @@ resource "aws_acm_certificate" "this" {
   }
 
   tags = merge(var.tags, {
-    Environment = each.key
+    Environment = split("-", each.key)[0]
     Name        = "linkly-acm-${each.key}"
   })
 }

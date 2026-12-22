@@ -1,8 +1,8 @@
 locals {
   certificate_domains = merge(
     {
-    for environment in var.environments :
-    environment => "*.${environment}.${var.domain_name}"
+      for environment in var.environments :
+      environment => "*.${environment}.${var.domain_name}"
     },
     { "prod-root" = "*.${var.domain_name}" }
   )

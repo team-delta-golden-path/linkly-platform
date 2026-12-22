@@ -1,3 +1,3 @@
-# Audit reports failures without blocking. Switch to Deny once our images pass (ADR-0011).
-validationAction: Audit
+# Deny blocks images that are not from our ECR or not signed by our build workflow (ADR-0011).
+validationAction: Deny
 ecrRegistry: 338598051212.dkr.ecr.eu-west-2.amazonaws.com

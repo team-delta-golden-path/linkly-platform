@@ -133,6 +133,30 @@ locals {
     if contains(try(keys(config.resources), []), "queue")
   }
 
+  bucket_services = {
+    for name, config in local.services :
+    name => {
+      type = try(config.resources.bucket.type, "standard")
+    }
+    if contains(try(keys(config.resources), []), "bucket")
+  }
+
+  dynamodb_services = {
+    for name, config in local.services :
+    name => {
+      size = try(config.resources.dynamodb.size, "small")
+    }
+    if contains(try(keys(config.resources), []), "dynamodb")
+  }
+
+  postgres_services = {
+    for name, config in local.services :
+    name => {
+      size = try(config.resources.postgres.size, "small")
+    }
+    if contains(try(keys(config.resources), []), "postgres")
+  }
+
   identity_services = {
     for name, config in local.services :
     name => config
@@ -175,11 +199,74 @@ locals {
     }
   }
 
+  bucket_policies = {
+    for name, bucket in module.bucket :
+    name => {
+      bucket = [
+        {
+          Effect   = "Allow"
+          Action   = ["s3:ListBucket"]
+          Resource = [bucket.bucket_arn]
+        },
+        {
+          Effect   = "Allow"
+          Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+          Resource = ["${bucket.bucket_arn}/*"]
+        }
+      ]
+    }
+  }
+
+  dynamodb_policies = {
+    for name, table in module.dynamodb :
+    name => {
+      dynamodb = [
+        {
+          Effect = "Allow"
+          Action = [
+            "dynamodb:GetItem",
+            "dynamodb:BatchGetItem",
+            "dynamodb:PutItem",
+            "dynamodb:UpdateItem",
+            "dynamodb:DeleteItem",
+            "dynamodb:BatchWriteItem",
+            "dynamodb:ConditionCheckItem",
+            "dynamodb:Query",
+            "dynamodb:Scan",
+            "dynamodb:DescribeTable"
+          ]
+          Resource = [table.table_arn, "${table.table_arn}/index/*"]
+        }
+      ]
+    }
+  }
+
+  postgres_policies = {
+    for name, database in module.postgres :
+    name => {
+      postgres = [
+        {
+          Effect   = "Allow"
+          Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+          Resource = [database.secret_arn]
+        }
+      ]
+    }
+  }
+
   service_policies = {
     for name, config in local.identity_services :
     name => merge(
-      lookup(local.queue_policies, name, {})
+      lookup(local.queue_policies, name, {}),
+      lookup(local.bucket_policies, name, {}),
+      lookup(local.dynamodb_policies, name, {}),
+      lookup(local.postgres_policies, name, {})
     )
+  }
+
+  queue_urls = {
+    for name, queue in module.queue :
+    name => queue.queue_url
   }
 
 }

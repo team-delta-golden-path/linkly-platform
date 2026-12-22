@@ -23,3 +23,46 @@ module "service_identity" {
 
   depends_on = [terraform_data.service_validation]
 }
+
+module "bucket" {
+  source   = "../../modules/bucket"
+  for_each = local.bucket_services
+
+  service       = each.key
+  environment   = var.environment
+  type          = each.value.type
+  force_destroy = true
+  tags          = local.service_tags[each.key]
+
+  depends_on = [terraform_data.service_validation]
+}
+
+module "dynamodb" {
+  source   = "../../modules/dynamodb"
+  for_each = local.dynamodb_services
+
+  service                        = each.key
+  environment                    = var.environment
+  size                           = "small"
+  point_in_time_recovery_enabled = false
+  tags                           = local.service_tags[each.key]
+
+  depends_on = [terraform_data.service_validation]
+}
+
+module "postgres" {
+  source   = "../../modules/postgres"
+  for_each = local.postgres_services
+
+  service                     = each.key
+  environment                 = var.environment
+  size                        = "small"
+  vpc_id                      = module.vpc.vpc_id
+  private_subnet_ids          = module.vpc.private_subnet_ids
+  allowed_security_group_id   = module.vpc.eks_nodes_security_group_id
+  deletion_protection_enabled = false
+  final_snapshot_enabled      = false
+  tags                        = local.service_tags[each.key]
+
+  depends_on = [terraform_data.service_validation]
+}

@@ -57,6 +57,18 @@ trap report_failure ERR
 
 bash scripts/verify-image.sh "$service" "$digest" "$source_commit"
 
+# Database settings come from AWS, so nobody has to type them in.
+settings='{}'
+
+if jq -e '.resources.postgres' "$config" > /dev/null; then
+  settings=$(aws rds describe-db-instances \
+    --db-instance-identifier "$service-$environment" \
+    --query 'DBInstances[0].{DB_HOST: Endpoint.Address, DB_SECRET_ARN: MasterUserSecret.SecretArn}' \
+    --output json)
+
+  jq -e '.DB_HOST and .DB_SECRET_ARN' <<< "$settings" > /dev/null
+fi
+
 directory="$gitops/$environment/$service"
 
 mkdir -p "$directory"
@@ -66,13 +78,15 @@ jq -n \
   --arg costCentre "$cost_centre" \
   --arg repository "$repository" \
   --arg digest "$digest" \
+  --argjson settings "$settings" \
   '{
     team: $team,
     costCentre: $costCentre,
     image: {
       repository: $repository,
       digest: $digest
-    }
+    },
+    env: $settings
   }' > "$directory/values.yaml"
 
 helm lint "$gitops/gitops/charts/service" \

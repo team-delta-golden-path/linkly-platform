@@ -199,7 +199,8 @@ jobs:
     if: needs.pending.outputs.services != '' && needs.apply-prod.outputs.latest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      id-token: write
     steps:
       - name: Generate GitOps writer token
         id: gitops
@@ -215,6 +216,12 @@ jobs:
           repository: team-delta-golden-path/linkly-gitops
           ref: main
           token: ${{ steps.gitops.outputs.token }}
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
 
       - name: Copy the dev image into prod
         env:
@@ -237,6 +244,16 @@ jobs:
             if [ ! -f "$prod_file" ]; then
               mkdir -p "prod/$service"
               cp "$dev_file" "$prod_file"
+            fi
+
+            # The copied file has dev's database settings, so swap in prod's.
+            if [ "$(yq '.env.DB_HOST' "$prod_file")" != "null" ]; then
+              settings=$(aws rds describe-db-instances \
+                --db-instance-identifier "$service-prod" \
+                --query 'DBInstances[0].{DB_HOST: Endpoint.Address, DB_SECRET_ARN: MasterUserSecret.SecretArn}' \
+                --output json)
+              jq -e '.DB_HOST and .DB_SECRET_ARN' <<< "$settings" > /dev/null
+              SETTINGS="$settings" yq -i '.env = env(SETTINGS)' "$prod_file"
             fi
 
             DIGEST="$digest" yq -i '.image.digest = strenv(DIGEST)' "$prod_file"

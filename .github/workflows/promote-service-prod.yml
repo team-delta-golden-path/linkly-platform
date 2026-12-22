@@ -1,0 +1,273 @@
+name: Promote services (prod)
+
+# Finishes an approved promotion: builds the service's prod resources, then puts its image in prod.
+# All other prod changes still go through Terraform apply (prod), by hand.
+on:
+  # Run by hand to retry a promotion that failed.
+  workflow_dispatch:
+  # Runs after each dev apply, and does nothing unless an approved promotion is waiting.
+  workflow_run:
+    workflows: [Terraform apply (dev)]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: terraform-apply
+  queue: max
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "^1.10.0"
+
+jobs:
+  # Finds services with a prod file in this repo but no image in prod yet, and checks their PR had 2 approvals.
+  pending:
+    name: Find approved promotions
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      services: ${{ steps.find.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Generate GitOps token
+        id: gitops
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.GITOPS_WRITER_APP_ID }}
+          private-key: ${{ secrets.GITOPS_WRITER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-gitops
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: team-delta-golden-path/linkly-gitops
+          ref: main
+          token: ${{ steps.gitops.outputs.token }}
+          path: gitops
+          persist-credentials: false
+
+      - name: Find promotions waiting for prod
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          services=""
+
+          for config in terraform/services/prod/*.json; do
+            service=$(basename "$config" .json)
+            dev_file="gitops/dev/$service/values.yaml"
+            prod_file="gitops/prod/$service/values.yaml"
+
+            if [ -f "$prod_file" ] && [ "$(yq '.image.digest' "$prod_file")" != "null" ]; then
+              continue # already in prod
+            fi
+
+            if [ ! -f "$dev_file" ]; then
+              echo "::warning::$service is not in dev, skipping"
+              continue
+            fi
+
+            commit=$(git log --diff-filter=A --format=%H -n 1 -- "$config")
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" --jq '[.[] | select(.merged_at)][0].number // empty')
+            approvals=0
+
+            if [ -n "$pr" ]; then
+              approvals=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/reviews?per_page=100" \
+                --jq '[.[] | select(.state == "APPROVED") | .user.login] | unique | length')
+            fi
+
+            if [ "$approvals" -lt 2 ]; then
+              echo "::warning::$service needs 2 approvals but has $approvals, so it was not promoted"
+              continue
+            fi
+
+            services="$services $service"
+          done
+
+          echo "Waiting for prod:${services:- none}"
+          echo "services=${services# }" >> "$GITHUB_OUTPUT"
+
+  # Plans prod from main and applies that saved plan.
+  apply-prod:
+    name: Apply (prod)
+    needs: [pending]
+    # runs only when an approved promotion is waiting
+    if: needs.pending.outputs.services != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    outputs:
+      dev_sha: ${{ steps.devfirst.outputs.dev_sha }}
+      latest: ${{ steps.latest.outputs.latest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # downloads this repo's code onto the machine
+
+      - name: Check this is the latest commit
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/apply.sh latest prod
+      # skips the later steps if a newer commit has landed on main, so an old re-run cannot undo newer changes
+
+      - name: Check dev has this code
+        id: devfirst
+        if: steps.latest.outputs.latest == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/apply.sh dev-first prod
+      # stops unless the latest dev apply succeeded and no Terraform code has changed since it
+
+      - name: Log in to AWS
+        if: steps.latest.outputs.latest == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+      # logs in to AWS with the apply role through OIDC, with no stored keys
+
+      - name: Join the tailnet
+        if: steps.latest.outputs.latest == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+      # joins Tailscale as a short-lived tag:ci device so the Helm provider can reach the private EKS API
+
+      - name: Set up Terraform
+        if: steps.latest.outputs.latest == 'true'
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      # installs Terraform at the version set in TF_VERSION
+
+      - name: Terraform init
+        if: steps.latest.outputs.latest == 'true'
+        run: bash scripts/apply.sh init prod
+      # connects to the state in S3, retrying temporary failures
+
+      - name: Terraform plan
+        id: plan
+        if: steps.latest.outputs.latest == 'true'
+        run: bash scripts/apply.sh plan prod
+      # plans, saves the plan to a file and records whether it has changes
+
+      - name: Stop if a promotion would change anything else
+        if: steps.plan.outputs.changes == 'true'
+        run: |
+          others=$(terraform -chdir=terraform/environments/prod show -json "$RUNNER_TEMP/tfplan-prod" | jq -r '
+            .resource_changes[]
+            | select(.change.actions != ["no-op"] and .change.actions != ["read"])
+            | select((.change.actions == ["create"] and (.address | test("^module\\.(queue|service_identity)\\["))) | not)
+            | .address')
+
+          if [ -n "$others" ]; then
+            echo "::error::Prod has other changes waiting. Review them, run Terraform apply (prod) by hand, then run this workflow again."
+            echo "$others"
+            exit 1
+          fi
+      # a promotion may only create queues and service permissions, everything else is applied by hand
+
+      - name: Terraform apply
+        if: steps.plan.outputs.changes == 'true'
+        run: bash scripts/apply.sh apply prod
+      # applies that same saved plan, only if it has changes
+
+  # Runs only if the apply passed. Puts the image already running in dev into prod.
+  promote:
+    name: Promote images to prod
+    needs: [pending, apply-prod]
+    if: needs.pending.outputs.services != '' && needs.apply-prod.outputs.latest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Generate GitOps writer token
+        id: gitops
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.GITOPS_WRITER_APP_ID }}
+          private-key: ${{ secrets.GITOPS_WRITER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-gitops
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: team-delta-golden-path/linkly-gitops
+          ref: main
+          token: ${{ steps.gitops.outputs.token }}
+
+      - name: Copy the dev image into prod
+        env:
+          SERVICES: ${{ needs.pending.outputs.services }}
+        run: |
+          set -euo pipefail
+          git config user.name "linkly-gitops-writer[bot]"
+          git config user.email "linkly-gitops-writer[bot]@users.noreply.github.com"
+
+          for service in $SERVICES; do
+            dev_file="dev/$service/values.yaml"
+            prod_file="prod/$service/values.yaml"
+            digest=$(yq '.image.digest' "$dev_file")
+
+            if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+              echo "::error::$dev_file has no valid image.digest"
+              exit 1
+            fi
+
+            if [ ! -f "$prod_file" ]; then
+              mkdir -p "prod/$service"
+              cp "$dev_file" "$prod_file"
+            fi
+
+            DIGEST="$digest" yq -i '.image.digest = strenv(DIGEST)' "$prod_file"
+            git add "$prod_file"
+            git commit -m "Promote $service to prod"
+          done
+
+          git push origin HEAD:main
+
+  summary:
+    name: Terraform apply summary
+    needs: [apply-prod]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.apply-prod.result != 'skipped' }}
+    # runs even after a failure, so the PR always gets a result
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # downloads this repo's code onto the machine
+
+      - name: Report on the merged PR
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          APPLY_ENV: prod
+          APPLY_SHA: ${{ needs.apply-prod.outputs.dev_sha }}
+        with:
+          script: await require('./scripts/post-apply-comment.js')({ github, context, core })
+      # posts the prod result on the PR whose code dev has just verified

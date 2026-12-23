@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write  # to say on the PR why a promotion was skipped
     outputs:
       services: ${{ steps.find.outputs.services }}
     steps:
@@ -64,6 +64,34 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           services=""
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+          # Posts the reason on the promotion PR. Later runs update the same comment.
+          comment() {
+            local service=$1 pr=$2 reason=$3 marker body id
+            marker="<!-- promotion-skipped:$service -->"
+            body=$(printf '%s\n### Promotion skipped: `%s`\n\n%s\n\nThen run **Promote services (prod)** from the Actions tab on `main`.\n\n[Run log](%s)' \
+              "$marker" "$service" "$reason" "$run_url")
+            id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments?per_page=100" \
+              --jq ".[] | select(.body | startswith(\"$marker\")) | .id") || return 1
+            id=${id%%$'\n'*}
+
+            if [ -n "$id" ]; then
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+            else
+              gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -f body="$body" > /dev/null
+            fi
+          }
+
+          # Logs the reason and comments it. A failed comment never stops other promotions.
+          skip() {
+            echo "::warning::$1 was not promoted. $3"
+            if [ -z "$2" ]; then
+              echo "::warning::No merged PR found for $1, so there is nowhere to comment"
+            elif ! comment "$@"; then
+              echo "::warning::Could not comment on PR #$2"
+            fi
+          }
 
           for config in terraform/services/prod/*.json; do
             service=$(basename "$config" .json)
@@ -74,13 +102,14 @@ jobs:
               continue # already in prod
             fi
 
+            commit=$(git log --diff-filter=A --format=%H -n 1 -- "$config")
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" --jq '[.[] | select(.merged_at)][0].number // empty')
+
             if [ ! -f "$dev_file" ]; then
-              echo "::warning::$service is not in dev, skipping"
+              skip "$service" "$pr" "It is not running in dev, so there is no image to promote. Deploy it to dev first."
               continue
             fi
 
-            commit=$(git log --diff-filter=A --format=%H -n 1 -- "$config")
-            pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" --jq '[.[] | select(.merged_at)][0].number // empty')
             approvals=0
 
             if [ -n "$pr" ]; then
@@ -89,7 +118,7 @@ jobs:
             fi
 
             if [ "$approvals" -lt 2 ]; then
-              echo "::warning::$service needs 2 approvals but has $approvals, so it was not promoted"
+              skip "$service" "$pr" "It needs 2 approvals but has $approvals. Get the missing approval on this PR (it still counts after the merge)."
               continue
             fi
 

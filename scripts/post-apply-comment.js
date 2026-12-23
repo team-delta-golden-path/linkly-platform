@@ -36,6 +36,8 @@ function describe(job, runUrl, env) {
     next = `- **${env}:** the AWS login failed. Check that the apply role exists and that bootstrap is up.`;
   } else if (where === 'Check dev has this code') {
     next = `- **${env}:** prod was not applied. Dev has not had this code yet, or its last apply did not succeed. See the job summary, fix dev first, then run this again.`;
+  } else if (where === 'Stop if a promotion would change anything else') {
+    next = `- **${env}:** the promotion stopped because prod has other changes waiting. The log lists them. Review them, run **Terraform apply (prod)**, then run **Promote services (prod)**.`;
   } else if (where === 'Terraform apply') {
     next = `- **${env}:** read the error in the job summary. Resources may be partly changed. If it was a timeout or rate limit, use "Re-run failed jobs" (it plans again and carries on, and skips itself if a newer commit has landed on main). Otherwise fix it with a new reviewed PR.`;
   } else if (where === 'Generate repository provisioner token') {

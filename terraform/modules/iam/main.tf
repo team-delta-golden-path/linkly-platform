@@ -13,6 +13,12 @@ resource "aws_iam_role_policy_attachment" "eks_cluster" {
   policy_arn = each.value
 }
 
+resource "aws_iam_role_policy" "eks_cluster_volume_tags" {
+  name   = "volume-tags"
+  role   = aws_iam_role.eks_cluster.id
+  policy = data.aws_iam_policy_document.eks_cluster_volume_tags.json
+}
+
 resource "aws_iam_role" "eks_node" {
   name                 = local.node_role_name
   assume_role_policy   = data.aws_iam_policy_document.eks_node_trust.json

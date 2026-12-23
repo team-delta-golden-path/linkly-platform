@@ -22,7 +22,7 @@ prometheus:
     storageSpec:
       volumeClaimTemplate:
         spec:
-          storageClassName: gp3
+          storageClassName: gp3-tagged
           accessModes:
             - ReadWriteOnce
           resources:
@@ -46,7 +46,7 @@ extraManifests:
   - apiVersion: storage.k8s.io/v1
     kind: StorageClass
     metadata:
-      name: gp3
+      name: gp3-tagged
       annotations:
         storageclass.kubernetes.io/is-default-class: "true"
     provisioner: ebs.csi.eks.amazonaws.com
@@ -55,3 +55,8 @@ extraManifests:
     parameters:
       type: gp3
       encrypted: "true"
+      # Tags on every disk this class makes. The cluster role must allow them (modules/iam).
+      tagSpecification_1: "Team=platform"
+      tagSpecification_2: "Service=monitoring"
+      tagSpecification_3: "Environment=dev"
+      tagSpecification_4: "CostCentre=platform"

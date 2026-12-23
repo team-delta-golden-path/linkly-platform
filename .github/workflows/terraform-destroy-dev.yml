@@ -94,3 +94,15 @@ jobs:
       - name: Reset infrastructure readiness
         working-directory: .
         run: bash scripts/orchestration-infrastructure.sh reset dev
+
+  # Proves what is left after the destroy. Runs even if the destroy failed.
+  check:
+    name: Check nothing is running
+    needs: destroy-dev
+    if: ${{ !cancelled() && needs.destroy-dev.result != 'skipped' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/check-running.yml
+    with:
+      environment: dev

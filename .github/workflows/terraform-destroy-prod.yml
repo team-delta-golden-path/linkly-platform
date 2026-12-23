@@ -90,3 +90,15 @@ jobs:
       - name: Destroy
         run: terraform apply -input=false -lock-timeout=2m destroy.tfplan
       # applies that saved destroy plan
+
+  # Proves what is left after the destroy. Runs even if the destroy failed.
+  check:
+    name: Check nothing is running
+    needs: destroy-prod
+    if: ${{ !cancelled() && needs.destroy-prod.result != 'skipped' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/check-running.yml
+    with:
+      environment: prod

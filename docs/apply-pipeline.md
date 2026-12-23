@@ -95,7 +95,7 @@ If bootstrap was torn down, apply it first by hand with SSO. The pipeline cannot
 
 Prod is torn down by hand once a test is finished, so it does not run up the bill. Open **Actions**, then **Terraform destroy (prod)**, then **Run workflow**, choose `main` and type `destroy-prod`.
 
-It joins the tailnet first, because the prod EKS API is private. It then checks the code, saves a destroy plan, writes it in the run summary, and destroys exactly that plan. Run **Check nothing is running** afterwards to confirm nothing billable is left.
+It joins the tailnet first, because the prod EKS API is private. It then checks the code, saves a destroy plan, writes it in the run summary, and destroys exactly that plan. **Check nothing is running** then runs by itself in the same run, for prod only. Kept Prometheus disks make it fail.
 
 ## When a run fails
 

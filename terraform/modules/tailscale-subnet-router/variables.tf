@@ -28,8 +28,8 @@ variable "security_group_id" {
   type        = string
 }
 
-variable "auth_key_secret_name" {
-  description = "Name of the Secrets Manager secret holding the Tailscale auth key. Created by hand, never by Terraform"
+variable "oauth_secret_name" {
+  description = "Name of the Secrets Manager secret holding the Tailscale OAuth client secret. Created by hand, never by Terraform"
   type        = string
 }
 

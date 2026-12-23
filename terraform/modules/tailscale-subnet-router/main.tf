@@ -6,10 +6,10 @@ resource "aws_iam_role" "this" {
   tags = var.tags
 }
 
-resource "aws_iam_role_policy" "read_auth_key" {
-  name   = "read-tailscale-auth-key"
+resource "aws_iam_role_policy" "read_oauth_secret" {
+  name   = "read-tailscale-oauth-secret"
   role   = aws_iam_role.this.id
-  policy = data.aws_iam_policy_document.read_auth_key.json
+  policy = data.aws_iam_policy_document.read_oauth_secret.json
 }
 
 resource "aws_iam_instance_profile" "this" {
@@ -30,8 +30,9 @@ resource "aws_instance" "this" {
 
   user_data = templatefile("${path.module}/user-data.sh.tftpl", {
     region     = data.aws_region.current.region
-    secret_arn = data.aws_secretsmanager_secret.auth_key.arn
+    secret_arn = data.aws_secretsmanager_secret.oauth_client.arn
     hostname   = local.name
+    router_tag = "tag:linkly-${var.environment}-router"
     vpc_cidr   = var.vpc_cidr
   })
 

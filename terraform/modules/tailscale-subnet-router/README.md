@@ -27,10 +27,15 @@ These live in the Tailscale admin console, not in this repo.
 }
 ```
 
-**Auth key.** Reusable, ephemeral, pre-approved, tagged `tag:linkly-dev-router`, 90-day expiry. Stored by hand in Secrets Manager as `linkly/dev/tailscale-auth-key` (plaintext, the key only).
+**OAuth clients.** Each router joins with a Tailscale OAuth client secret, which does not expire. There is one client per environment, with only the Auth Keys (write) scope and only that environment's router tag. At boot, the router uses the secret to get a new ephemeral, pre-approved auth key.
 
-Prod uses the same settings, tagged `tag:linkly-prod-router`, stored as `linkly/prod/tailscale-auth-key`.
+| Environment | Tag | Secret in Secrets Manager |
+| --- | --- | --- |
+| dev | `tag:linkly-dev-router` | `linkly/dev/tailscale-oauth-client-secret` |
+| prod | `tag:linkly-prod-router` | `linkly/prod/tailscale-oauth-client-secret` |
 
-**Rotating the key.** The dev key expires around 16 March 2027 and the prod key around 18 March 2027. Before then, generate a new key with the same settings, then in Secrets Manager open the secret, choose Retrieve secret value, Edit, and paste the new key. A router that is already running is not affected, because the key is only used to join. The next rebuild uses the new key. A follow-up ticket (TEAMDELTA-113) replaces the keys with an OAuth client, which does not expire.
+The secrets are stored by hand (plaintext, the client secret only), never in the repo or Terraform state.
+
+**Replacing a client secret.** There is no scheduled rotation. If a secret leaks, create a new OAuth client with the same scope and tag, paste its secret into the same Secrets Manager secret, then revoke the old client under Trust credentials. Check the Machines page for any router you don't recognise and remove it. The next rebuild uses the new secret.
 
 **DNS.** Both EKS APIs are private only (dev TEAMDELTA-94, prod TEAMDELTA-90), so the cluster hostname resolves to its private IPs from anywhere, and all kubectl and Helm traffic to the cluster goes through the router. You need to be connected to the tailnet to reach the API. On Linux, run `sudo tailscale set --accept-routes` once (macOS and Windows accept routes by default, and the GitHub Action passes `--accept-routes`). On the first apply, `terraform_data.wait_for_tailscale` in each environment's `helm.tf` waits (up to about 10 minutes) until the API can be reached through the router before any Helm release is installed. Some home routers drop DNS answers that point to private addresses, so the cluster hostname shows "no such host". To avoid that, the tailnet has split DNS sending `eu-west-2.eks.amazonaws.com` lookups to `1.1.1.1`, restricted to that domain only, with Override local DNS off. We don't point split DNS at a VPC's own DNS server (`10.x.0.2`), because that breaks whenever the VPC is torn down.

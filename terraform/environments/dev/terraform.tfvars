@@ -91,7 +91,7 @@ eks_tags = {
   Component  = "compute"
 }
 
-tailscale_auth_key_secret_name = "linkly/dev/tailscale-auth-key"
+tailscale_oauth_secret_name = "linkly/dev/tailscale-oauth-client-secret"
 
 tailscale_router_tags = {
   Team       = "platform"

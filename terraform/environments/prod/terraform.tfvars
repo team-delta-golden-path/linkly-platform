@@ -92,7 +92,7 @@ eks_tags = {
 
 permissions_boundary_arn = "arn:aws:iam::338598051212:policy/pipeline-permissions-boundary"
 
-tailscale_auth_key_secret_name = "linkly/prod/tailscale-auth-key"
+tailscale_oauth_secret_name = "linkly/prod/tailscale-oauth-client-secret"
 
 tailscale_router_tags = {
   Team       = "platform"

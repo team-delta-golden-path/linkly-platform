@@ -74,8 +74,8 @@ variable "cluster_name" {
   type        = string
 }
 
-variable "tailscale_auth_key_secret_name" {
-  description = "Secrets Manager secret holding the Tailscale auth key for the subnet router"
+variable "tailscale_oauth_secret_name" {
+  description = "Secrets Manager secret holding the Tailscale OAuth client secret for the subnet router"
   type        = string
 }
 

@@ -105,6 +105,7 @@ These rules are on `main` (checked in the repo's rulesets):
 | Rule | Detail |
 | --- | --- |
 | Pull request required | 1 approval, squash merge only, resolve every conversation |
+| Promotions need 2 approvals | Any PR that changes `terraform/services/prod/` needs 2 approvals from the `delta` team. Nobody can bypass this |
 | Approval is fresh | New pushes dismiss earlier approvals and the person who pushed last cannot be the one to approve |
 | "Terraform PR summary" must pass | The branch must also be up to date with `main` |
 | No deleting `main`, no force pushes | |

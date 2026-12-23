@@ -64,7 +64,7 @@ module "tailscale_subnet_router" {
   vpc_cidr                 = var.vpc_cidr
   subnet_id                = module.vpc.private_subnet_ids[0]
   security_group_id        = module.vpc.tailscale_router_security_group_id
-  auth_key_secret_name     = var.tailscale_auth_key_secret_name
+  oauth_secret_name        = var.tailscale_oauth_secret_name
   permissions_boundary_arn = var.permissions_boundary_arn
   tags                     = var.tailscale_router_tags
 }

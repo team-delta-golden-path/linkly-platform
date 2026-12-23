@@ -25,13 +25,15 @@ retry dnf install -y --setopt=install_weak_deps=False tailscale
 systemctl enable --now tailscaled
 
 # Read at boot, never written to disk or Terraform state
-auth_key=$(retry aws secretsmanager get-secret-value \
+client_secret=$(retry aws secretsmanager get-secret-value \
   --region "${region}" \
   --secret-id "${secret_arn}" \
   --query SecretString \
   --output text)
 
+# Tailscale swaps the client secret for a new auth key each time, so there is no key to rotate
 retry tailscale up \
-  --auth-key="$auth_key" \
+  --auth-key="$client_secret?ephemeral=true&preauthorized=true" \
+  --advertise-tags="${router_tag}" \
   --hostname="${hostname}" \
   --advertise-routes="${vpc_cidr}"

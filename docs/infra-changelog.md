@@ -39,3 +39,5 @@ Add a row at the top of the table. Keep it to one line.
 | 2026-12-20 18:45 | Humdaan | Secrets Manager: `linkly/prod/platform/argocd-webhook-secret` created by hand (same, for prod Argo CD, TEAMDELTA-117) | aws cli | linkly-platform #95 | Mo Sayed |
 | 2026-12-22 18:19 | Mo Salem | `bootstrap`: ACM certificate for `*.delta.tm-ibrahimali.com` created, with its DNS validation record, so prod addresses no longer need "prod" in them | local + SSO | linkly-platform #112 | Mo Sayed |
 | 2026-12-22 20:19 | Mo Salem | `bootstrap`: old ACM certificate for `*.prod.delta.tm-ibrahimali.com` and its DNS validation record deleted, as prod now uses `*.delta.tm-ibrahimali.com` | console | linkly-platform #114 | Mo Sayed |
+| 2026-12-23 15:08 | Ibrahim | Tailscale OAuth clients created for the dev and prod subnet routers (Auth Keys write scope, one router tag each, TEAMDELTA-113) | Tailscale admin console | linkly-platform #121 | Mo Sayed |
+| 2026-12-23 15:13 | Ibrahim | Secrets Manager: `linkly/dev/tailscale-oauth-client-secret` and `linkly/prod/tailscale-oauth-client-secret` created by hand (TEAMDELTA-113) | console | linkly-platform #121 | Mo Sayed |

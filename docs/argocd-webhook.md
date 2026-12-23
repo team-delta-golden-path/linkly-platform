@@ -11,9 +11,10 @@ git push ──► GitHub ──► https://argocd.<env>.delta.tm-ibrahimali.com
                   Argo CD checks the signature, then refreshes the app
 ```
 
-`<env>` is `dev` or `prod`. Only `/api/webhook` is exposed publicly. The Argo CD
-UI stays private (port-forward only). The route is defined in
-`terraform/environments/<env>/values/argocd.yaml`.
+`<env>` is `dev`. Prod has no environment in its address, so it uses
+`https://argocd.delta.tm-ibrahimali.com/api/webhook`. Only `/api/webhook` is
+exposed publicly. The Argo CD UI stays private (port-forward only). The route is
+defined in `terraform/environments/<env>/values/argocd.yaml`.
 
 ## How the secret works
 
@@ -35,8 +36,8 @@ which would replace the whole secret and wipe Argo CD's admin password.
 
 ## Prerequisites
 
-- The Traefik certificate comes from the Let's Encrypt **production** issuer.
-  GitHub rejects the staging certificate.
+- The load balancer has an issued ACM certificate that covers the webhook
+  address. GitHub rejects certificates it doesn't trust.
 
 ## Setup (by hand, once per environment)
 
@@ -59,7 +60,7 @@ Dev and prod each get their own secret and their own webhook. Set `ENV` to
 
    | Field | Value |
    |---|---|
-   | Payload URL | `https://argocd.<env>.delta.tm-ibrahimali.com/api/webhook` |
+   | Payload URL |  Dev: `https://argocd.dev.delta.tm-ibrahimali.com/api/webhook`. Prod: `https://argocd.delta.tm-ibrahimali.com/api/webhook` |
    | Content type | `application/json` |
    | Secret | the value from step 1 |
    | SSL verification | Enabled |
@@ -81,7 +82,7 @@ If the delivery fails:
 
 | Symptom | Likely cause |
 |---|---|
-| TLS or certificate error | The issuer is still staging |
+| TLS or certificate error | The ACM certificate on the load balancer doesn't cover the webhook address |
 | `404` | The HTTPRoute is missing or the hostname is wrong |
 | `400` | The secret in GitHub doesn't match the one in Secrets Manager |
 | `200` but no sync | The pushed commit doesn't touch a path the app watches |

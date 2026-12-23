@@ -4,6 +4,15 @@ set -euo pipefail
 REGION="eu-west-2"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 found=0
+TARGET="${1:-all}" # dev, prod or all
+
+case "$TARGET" in
+  dev | prod | all) ;;
+  *)
+    echo "Usage: check-running.sh [dev|prod|all]" >&2
+    exit 2
+    ;;
+esac
 
 hours_since() {
   local created
@@ -46,13 +55,20 @@ check_eks_clusters() {
 
 check_ec2_instances() {
   aws ec2 describe-instances --region "$REGION" \
-    --query "Reservations[].Instances[] | [?State.Name!='terminated' && State.Name!='shutting-down'].[InstanceId, Tags[?Key=='Environment'] | [0].Value, LaunchTime]" \
+    --query "Reservations[].Instances[] | [?State.Name!='terminated' && State.Name!='shutting-down'].[InstanceId, (Tags[?Key=='Environment'] | [0].Value) || (Tags[?Key=='eks:eks-cluster-name'] | [0].Value), LaunchTime]" \
     --output text
 }
 
 check_ebs_volumes() {
   aws ec2 describe-volumes --region "$REGION" \
-    --query "Volumes[?State=='available'].[VolumeId, Tags[?Key=='Environment'] | [0].Value, CreateTime]" \
+    --query "Volumes[?State=='available'].[VolumeId, (Tags[?Key=='Environment'] | [0].Value) || (Tags[?Key=='eks:eks-cluster-name'] | [0].Value), CreateTime]" \
+    --output text
+}
+
+# Stopped databases are listed too, because their storage still bills
+check_rds_databases() {
+  aws rds describe-db-instances --region "$REGION" \
+    --query "DBInstances[].[DBInstanceIdentifier, TagList[?Key=='Environment'] | [0].Value, InstanceCreateTime]" \
     --output text
 }
 
@@ -63,9 +79,10 @@ CHECKS=(
   "EKS cluster;check_eks_clusters"
   "EC2 instance;check_ec2_instances"
   "Unattached EBS volume;check_ebs_volumes"
+  "RDS database;check_rds_databases"
 )
 
-echo "## Still running in $REGION" >> "$SUMMARY"
+echo "## Still running in $REGION ($TARGET)" >> "$SUMMARY"
 
 for check in "${CHECKS[@]}"; do
   IFS=';' read -r label func <<< "$check"
@@ -77,6 +94,11 @@ for check in "${CHECKS[@]}"; do
     fi
     if [ -z "$env" ] || [ "$env" = "None" ]; then
       env="unknown"
+    fi
+    env="${env#linkly-eks-}" # the cluster linkly-eks-dev means dev
+    # Skip the other environment. Anything unknown still counts.
+    if [ "$TARGET" != "all" ] && [ "$env" != "$TARGET" ] && [ "$env" != "unknown" ]; then
+      continue
     fi
     if [ "$created" = "None" ]; then
       echo "- $label \`$id\` $env" >> "$SUMMARY"

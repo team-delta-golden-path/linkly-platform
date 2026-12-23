@@ -2,6 +2,18 @@ name: Check nothing is running
 
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Which environment to check
+        type: choice
+        options: [all, dev, prod]
+        default: all
+  # Called by the destroy workflows
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -27,4 +39,6 @@ jobs:
           aws-region: eu-west-2
 
       - name: Check for running resources
-        run: bash scripts/check-running.sh
+        env:
+          CHECK_ENV: ${{ inputs.environment }}
+        run: bash scripts/check-running.sh "$CHECK_ENV"

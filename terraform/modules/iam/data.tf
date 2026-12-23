@@ -14,6 +14,23 @@ data "aws_iam_policy_document" "eks_cluster_trust" {
   }
 }
 
+# EKS Auto Mode's managed policy refuses our own tags on the disks it creates
+data "aws_iam_policy_document" "eks_cluster_volume_tags" {
+  statement {
+    effect = "Allow"
+
+    actions = ["ec2:CreateVolume"]
+
+    resources = ["arn:aws:ec2:*:*:volume/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/eks:eks-cluster-name"
+      values   = ["&{aws:PrincipalTag/eks:eks-cluster-name}"]
+    }
+  }
+}
+
 data "aws_iam_policy_document" "eks_node_trust" {
   statement {
     effect = "Allow"

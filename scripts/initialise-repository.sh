@@ -98,6 +98,16 @@ rm -rf "$workdir/repository/.github"
 cp -a "$workdir/template/.github" \
   "$workdir/repository/.github"
 
+# The template's Dependabot file points at templates/, which a service does not have.
+cat > "$workdir/repository/.github/dependabot.yml" <<'YAML'
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+YAML
+
 git -C "$workdir/repository" init -b main >&2
 
 git -C "$workdir/repository" config user.name "linkly-repository-provisioner[bot]"

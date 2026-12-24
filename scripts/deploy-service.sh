@@ -31,7 +31,7 @@ fi
 generation=$(jq -er '.infra_generation' <<< "$claim")
 attempt=$(jq -er '.deployment_attempt' <<< "$claim")
 digest=$(jq -er '.image_digest' <<< "$claim")
-source_commit=$(jq -er '.expected_commit' <<< "$claim")
+source_commit=$(jq -er '.image_commit // .expected_commit' <<< "$claim")
 
 registry="338598051212.dkr.ecr.eu-west-2.amazonaws.com"
 repository="$registry/$service"

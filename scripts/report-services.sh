@@ -10,6 +10,22 @@ workflow_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
 failed=0
 
+# Where the dashboard is and how to open it. Grafana has no public address.
+dashboard_help() {
+  local uid="$1-$2"
+
+  cat <<EOF
+Dashboard: \`/d/$uid\`. Grafana is internal, so turn Tailscale on and run:
+
+\`\`\`bash
+aws eks update-kubeconfig --name linkly-eks-$2 --region eu-west-2
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
+\`\`\`
+
+Then open http://localhost:3000/d/$uid and sign in. No access? Ask the platform team.
+EOF
+}
+
 for config in terraform/services/dev/*.json; do
   service=$(jq -er '.service' "$config")
   issue=$(jq -er '.request.issue' "$config")
@@ -48,6 +64,23 @@ for config in terraform/services/dev/*.json; do
     next_step="Wait for the remaining provisioning stages."
   fi
 
+  dashboard=""
+
+  if [[ "$verification" == "ready" ]]; then
+    dashboard=$(printf '\n### Dashboard (%s)\n\n%s' "$environment" "$(dashboard_help "$service" "$environment")")
+  fi
+
+  production=""
+  prod_values="gitops-repository/prod/$service/values.yaml"
+
+  # Only shown once the service has been promoted and prod answers.
+  if [[ -f "$prod_values" && $(yq '.image.digest' "$prod_values") != "null" ]] &&
+    curl --fail --silent --output /dev/null --max-time 10 "https://$service.delta.tm-ibrahimali.com/healthz"; then
+    next_step="None. The service has been promoted to prod."
+    production=$(printf '\n### Production\n\n- **Application URL:** https://%s.delta.tm-ibrahimali.com\n\n%s' \
+      "$service" "$(dashboard_help "$service" prod)")
+  fi
+
   body=$(cat <<EOF
 $marker
 
@@ -70,6 +103,8 @@ $marker
 - **Repository:** $repository_url
 - **Application URL:** $application_url
 - **Image digest:** \`$digest\`
+$dashboard
+$production
 
 ### Next step
 

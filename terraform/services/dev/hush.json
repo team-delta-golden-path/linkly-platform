@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "service": "hush",
+  "team": "links",
+  "costCentre": "links",
+  "environment": "dev",
+  "request": {
+    "issue": 49,
+    "requester": "Mo-ASayed"
+  },
+  "source": {
+    "type": "repository",
+    "repository": "team-delta-golden-path/farside-app",
+    "commit": "389318d38f9364d183a4e640029858ac137c002b"
+  },
+  "resources": {
+    "queue": {
+      "type": "standard"
+    },
+    "bucket": {
+      "type": "versioned"
+    },
+    "dynamodb": {
+      "size": "small"
+    }
+  }
+}

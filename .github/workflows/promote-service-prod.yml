@@ -292,6 +292,70 @@ jobs:
 
           git push origin HEAD:main
 
+  # Updates the request comment once the promoted services answer in prod.
+  report:
+    name: Report on the service request
+    needs: [pending, promote]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+
+      - name: Install orchestration dependencies
+        run: python3 -m pip install boto3
+
+      - name: Generate GitOps token
+        id: gitops
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.GITOPS_WRITER_APP_ID }}
+          private-key: ${{ secrets.GITOPS_WRITER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-gitops
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: team-delta-golden-path/linkly-gitops
+          ref: main
+          token: ${{ steps.gitops.outputs.token }}
+          path: gitops-repository
+          persist-credentials: false
+
+      - name: Wait for prod to answer
+        env:
+          SERVICES: ${{ needs.pending.outputs.services }}
+        run: bash scripts/wait-for-prod.sh
+
+      - name: Retrieve reporting credentials
+        id: reporting-credentials
+        run: bash scripts/reporting-credentials.sh
+
+      - name: Generate reporting token
+        id: reporting
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ steps.reporting-credentials.outputs.app-id }}
+          private-key: ${{ steps.reporting-credentials.outputs.private-key }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-golden-path
+          permission-issues: write
+
+      - name: Report service request status
+        env:
+          GH_TOKEN: ${{ steps.reporting.outputs.token }}
+        run: bash scripts/report-services.sh
+
   summary:
     name: Terraform apply summary
     needs: [apply-prod]

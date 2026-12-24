@@ -27,6 +27,7 @@ jobs:
       actions: read
     outputs:
       dev_sha: ${{ steps.devfirst.outputs.dev_sha }}
+      latest: ${{ steps.latest.outputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,6 +89,52 @@ jobs:
         if: steps.plan.outputs.changes == 'true'
         run: bash scripts/apply.sh apply prod
       # applies that same saved plan, only if it has changes
+
+  # A rebuilt database gets a new secret. Puts the current database settings in linkly-gitops, even if the plan had no changes.
+  refresh-settings:
+    name: Refresh database settings (prod)
+    needs: [apply-prod]
+    if: needs.apply-prod.outputs.latest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # downloads this repo's code onto the machine
+
+      - name: Generate GitOps writer token
+        id: gitops
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ secrets.GITOPS_WRITER_APP_ID }}
+          private-key: ${{ secrets.GITOPS_WRITER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: linkly-gitops
+
+      - name: Checkout linkly-gitops
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: team-delta-golden-path/linkly-gitops
+          ref: main
+          token: ${{ steps.gitops.outputs.token }}
+          path: gitops
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+
+      - name: Refresh database settings
+        run: |
+          git -C gitops config user.name "linkly-gitops-writer[bot]"
+          git -C gitops config user.email "linkly-gitops-writer[bot]@users.noreply.github.com"
+          bash scripts/refresh-db-settings.sh gitops
+      # commits only if a setting changed, then Argo CD restarts the service with it
 
   summary:
     name: Terraform apply summary

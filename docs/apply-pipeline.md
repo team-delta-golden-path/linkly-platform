@@ -32,6 +32,8 @@ Each environment has its own code and its own state, so each one applies only wh
 
 Example: dev and prod each already have an S3 bucket. A PR adds security groups to prod only. After the merge, dev finds no changes and applies nothing. After you start the prod workflow, it plans the security groups, applies them, and the comment shows "applied".
 
+After a prod apply, **Refresh database settings (prod)** copies each database's current address and secret ARN into `linkly-gitops`. A rebuilt database gets a new secret, so without this the service keeps asking for the old one. It commits only if something changed.
+
 ## Why each safeguard is there
 
 ### Prod only gets code that dev has had

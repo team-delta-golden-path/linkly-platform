@@ -44,7 +44,18 @@ if [[ "$digest" == "$(jq -r '.image_digest' <<< "$record")" ]]; then
   exit 0
 fi
 
-bash scripts/verify-image.sh "$service" "$digest" "$commit"
+# The build signs the image just after pushing it, and each signature pushed starts another run.
+if ! bash scripts/verify-image.sh "$service" "$digest" "$commit"; then
+  pushed=$(date -d "$(jq -er '.pushed' <<< "$newest")" +%s)
+
+  if (( $(date +%s) - pushed < 900 )); then
+    echo "::warning::$service has a new image that is not fully signed yet. The run started by its signature will deploy it."
+    exit 0
+  fi
+
+  echo "The newest image for $service was pushed over 15 minutes ago and still fails its checks." >&2
+  exit 1
+fi
 
 python3 scripts/orchestration.py release \
   --config "$config" \

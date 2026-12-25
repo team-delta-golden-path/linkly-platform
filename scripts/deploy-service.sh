@@ -31,7 +31,7 @@ fi
 generation=$(jq -er '.infra_generation' <<< "$claim")
 attempt=$(jq -er '.deployment_attempt' <<< "$claim")
 digest=$(jq -er '.image_digest' <<< "$claim")
-source_commit=$(jq -er '.expected_commit' <<< "$claim")
+source_commit=$(jq -er '.image_commit // .expected_commit' <<< "$claim")
 
 registry="338598051212.dkr.ecr.eu-west-2.amazonaws.com"
 repository="$registry/$service"
@@ -71,9 +71,8 @@ fi
 
 directory="$gitops/$environment/$service"
 
-mkdir -p "$directory"
-
-jq -n \
+values="$directory/values.yaml"
+platform_values=$(jq -n \
   --arg team "$team" \
   --arg costCentre "$cost_centre" \
   --arg repository "$repository" \
@@ -87,10 +86,18 @@ jq -n \
       digest: $digest
     },
     env: $settings
-  }' > "$directory/values.yaml"
+  }')
+
+# Settings a team added by hand are kept. Only the values the platform owns are changed.
+if [[ -f "$values" ]]; then
+  VALUES="$platform_values" yq -i -P '. *= env(VALUES)' "$values"
+else
+  mkdir -p "$directory"
+  echo "$platform_values" > "$values"
+fi
 
 helm lint "$gitops/gitops/charts/service" \
-  --values "$directory/values.yaml" \
+  --values "$values" \
   --set service="$service" \
   --set environment="$environment"
 

@@ -25,3 +25,10 @@ instanceTypes:
 limits:
   cpu: 8
   memory: 16Gi
+
+# Tags for every server this pool starts. The cluster role must allow them (modules/iam).
+tags:
+  Team: platform
+  Service: platform
+  Environment: dev
+  CostCentre: platform

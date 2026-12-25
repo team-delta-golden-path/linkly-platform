@@ -90,7 +90,7 @@ All of these run as jobs in the Terraform PR workflow and must pass before the p
 | Every module and environment is valid | `scripts/validate.sh` runs `terraform validate` on `environments/*`, `bootstrap` and every `modules/*` folder |
 | Standard module files, typed and documented variables and outputs, snake_case names, no unused declarations, version constraints | TFLint with the `all` preset (`.tflint.hcl`), failing on notices and warnings |
 | No `count`, `data` only in `data.tf`, `locals` only in `locals.tf`, no `ignore_changes = all`, `prevent_destroy` only in `bootstrap` | `scripts/standards.sh` (run by `validate.sh`) |
-| Security findings | Checkov (`.checkov.yml`) |
+| HIGH and CRITICAL security findings | Trivy (`terraform-pr.yml`, on `terraform/`) |
 | Plan reviewed before merge | Required check "Terraform PR summary" on `main` |
 
 Reviewers still check what a tool cannot: module design, lifecycle choices, tags values and naming that reads well.

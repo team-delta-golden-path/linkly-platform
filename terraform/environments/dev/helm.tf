@@ -157,7 +157,7 @@ resource "helm_release" "monitoring" {
 
   values = [file("${path.module}/values/kube-prometheus-stack.yaml")]
 
-  depends_on = [helm_release.node_pool]
+  depends_on = [helm_release.node_pool, helm_release.secret_store]
 }
 
 # ---------------------------------------------------------------------------

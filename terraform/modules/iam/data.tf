@@ -120,3 +120,57 @@ data "aws_iam_policy_document" "external_dns" {
     resources = ["*"]
   }
 }
+
+# The disk tag problem again, this time for servers and their network cards
+# trivy:ignore:AWS-0057 The IDs don't exist until creation, so the conditions limit these to this cluster
+data "aws_iam_policy_document" "eks_cluster_node_tags" {
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "ec2:CreateFleet",
+      "ec2:RunInstances",
+      "ec2:CreateLaunchTemplate"
+    ]
+
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/eks:eks-cluster-name"
+      values   = ["&{aws:PrincipalTag/eks:eks-cluster-name}"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/eks:kubernetes-node-class-name"
+      values   = ["*"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/eks:kubernetes-node-pool-name"
+      values   = ["*"]
+    }
+  }
+
+  statement {
+    effect = "Allow"
+
+    actions = ["ec2:CreateNetworkInterface"]
+
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/eks:eks-cluster-name"
+      values   = ["&{aws:PrincipalTag/eks:eks-cluster-name}"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "aws:RequestTag/eks:kubernetes-cni-node-name"
+      values   = ["*"]
+    }
+  }
+}

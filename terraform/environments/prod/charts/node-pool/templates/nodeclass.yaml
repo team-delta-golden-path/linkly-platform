@@ -10,3 +10,5 @@ spec:
     {{- end }}
   securityGroupSelectorTerms:
     - id: {{ .Values.securityGroupId }}
+  tags:
+    {{- toYaml .Values.tags | nindent 4 }}

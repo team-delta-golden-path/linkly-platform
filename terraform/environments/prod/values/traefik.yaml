@@ -5,6 +5,15 @@ podDisruptionBudget:
   enabled: true
   maxUnavailable: 1
 
+# Prefer a different zone for each replica, but still start if a zone has no room
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: traefik
+
 service:
   spec:
     type: ClusterIP
@@ -120,7 +129,7 @@ extraObjects:
         organizations:
           - Linkly
       dnsNames:
-        - "*.${environment}.${domain_name}"
+        - "*.${domain_name}"  # *.delta.tm-ibrahimali.com
 
 metrics:
   prometheus:

@@ -45,8 +45,6 @@ The AWS rule set is downloaded first, with the same retry as the plan, because t
 
 Trivy scans `terraform/` for security problems. If a finding has to stay, add a justified `#trivy:ignore:<id>` comment next to it and explain why in the PR description.
 
-`docs/terraform-standards.md` still says Checkov does this job. The workflow uses Trivy.
-
 ## The plan
 
 The plan job runs twice, once for dev and once for prod. They are independent (`fail-fast: false`), so a failure in one does not cancel the other.

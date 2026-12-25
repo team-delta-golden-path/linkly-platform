@@ -242,6 +242,45 @@ def transition(config, args):
         output(record)
 
 
+def retry(config):
+    """Puts a stuck or failed deployment back in line. Deploy runs never overlap, so anything still claimed or running is left over."""
+    record = change(
+        config,
+        {"deployment_status": ":pending", "verification_status": ":pending"},
+        "infrastructure_status = :ready AND deployment_status IN (:failed, :claimed, :running)",
+        {
+            ":ready": "ready", ":pending": "pending", ":failed": "failed",
+            ":claimed": "claimed", ":running": "running",
+        },
+        remove=("claim_expires_at",),
+        optional=True,
+    )
+
+    output({"retried": record is not None, "request_id": request_id(config)})
+
+
+def release(config, args):
+    """Records a newer verified image, so the next deploy ships it. expected_commit stays the repository's first commit."""
+    if not re.fullmatch(r"[a-f0-9]{40}", args.image_commit or ""):
+        raise ValueError("Invalid image commit.")
+    if not re.fullmatch(r"sha256:[a-f0-9]{64}", args.image_digest or ""):
+        raise ValueError("Invalid image digest.")
+
+    change(
+        config,
+        {
+            "image_digest": ":digest", "image_commit": ":commit",
+            "deployment_status": ":pending", "verification_status": ":pending",
+        },
+        "infrastructure_status = :ready AND repository_status = :ready AND image_status = :ready"
+        " AND deployment_status IN (:pending, :deployed)",
+        {
+            ":digest": args.image_digest, ":commit": args.image_commit,
+            ":ready": "ready", ":pending": "pending", ":deployed": "deployed",
+        },
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
@@ -249,7 +288,7 @@ def main():
     for action in (
         "initialise", "get", "claim", "update",
         "invalidate", "reset", "start", "complete",
-        "recover", "verify",
+        "recover", "verify", "retry", "release",
     ):
         command = commands.add_parser(action)
         command.add_argument("--config", required=True)
@@ -268,6 +307,10 @@ def main():
             command.add_argument("--image-digest")
             command.add_argument("--expected-commit")
 
+        if action == "release":
+            command.add_argument("--image-digest", required=True)
+            command.add_argument("--image-commit", required=True)
+
         if action == "complete":
             command.add_argument("--status", choices=("deployed", "failed"), required=True)
 
@@ -285,6 +328,10 @@ def main():
         claim(config)
     elif args.action == "update":
         update(config, args)
+    elif args.action == "retry":
+        retry(config)
+    elif args.action == "release":
+        release(config, args)
     else:
         transition(config, args)
 

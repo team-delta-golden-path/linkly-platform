@@ -35,6 +35,9 @@ REQUIRED_FIELDS = {
     "resources",
 }
 
+# Prod files also hold the approved image. Promote to prod in linkly-gitops writes it.
+PROD_FIELDS = REQUIRED_FIELDS | {"image"}
+
 NAME_PATTERN = re.compile(
     r"[a-z](?:[a-z0-9]|-(?=[a-z0-9])){2,29}"
 )
@@ -45,6 +48,7 @@ REPOSITORY_PATTERN = re.compile(
 
 COMMIT_PATTERN = re.compile(r"[a-f0-9]{40}")
 
+DIGEST_PATTERN = re.compile(r"sha256:[a-f0-9]{64}")
 
 def reject_duplicate_keys(pairs):
     result = {}
@@ -167,6 +171,16 @@ def validate_resources(resources, catalogue):
 
     return errors
 
+def validate_image(image):
+    if not isinstance(image, dict) or set(image) != {"digest"}:
+        return ["Image must be an object with only a digest."]
+
+    digest = image["digest"]
+
+    if not isinstance(digest, str) or not DIGEST_PATTERN.fullmatch(digest):
+        return ["Image digest must be a full sha256 digest."]
+
+    return []
 
 def validate_config(config, filename, environment, catalogue):
     if not isinstance(config, dict):
@@ -174,7 +188,7 @@ def validate_config(config, filename, environment, catalogue):
 
     errors = []
 
-    if set(config) != REQUIRED_FIELDS:
+    if set(config) != (PROD_FIELDS if environment == "prod" else REQUIRED_FIELDS):
         errors.append(
             "Configuration contains missing or unexpected fields."
         )
@@ -219,6 +233,9 @@ def validate_config(config, filename, environment, catalogue):
     errors.extend(
         validate_resources(config.get("resources"), catalogue)
     )
+
+    if environment == "prod":
+        errors.extend(validate_image(config.get("image")))
 
     return errors
 

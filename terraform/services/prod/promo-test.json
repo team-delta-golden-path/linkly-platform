@@ -26,5 +26,8 @@
     "postgres": {
       "size": "small"
     }
+  },
+  "image": {
+    "digest": "sha256:02b616a3f53b8ae10ee148d38d119c75d4b1503ed859255947b0ea7838ac0bd2"
   }
 }

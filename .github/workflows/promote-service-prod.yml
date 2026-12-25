@@ -1,6 +1,6 @@
 name: Promote services (prod)
 
-# Finishes an approved promotion: builds the service's prod resources, then puts its image in prod.
+# Finishes an approved promotion: builds the service's prod resources, then puts the approved image in prod.
 # All other prod changes still go through Terraform apply (prod), by hand.
 on:
   # Run by hand to retry a promotion that failed.
@@ -22,7 +22,7 @@ env:
   TF_VERSION: "^1.10.0"
 
 jobs:
-  # Finds services with a prod file in this repo but no image in prod yet, and checks their PR had 2 approvals.
+  # Finds services whose approved image (in their prod file here) is not in prod yet, and checks their PR had 2 approvals.
   pending:
     name: Find approved promotions
     if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
@@ -98,11 +98,20 @@ jobs:
             dev_file="gitops/dev/$service/values.yaml"
             prod_file="gitops/prod/$service/values.yaml"
 
-            if [ -f "$prod_file" ] && [ "$(yq '.image.digest' "$prod_file")" != "null" ]; then
+            approved=$(jq -r '.image.digest' "$config")
+            live=""
+
+            if [ -f "$prod_file" ]; then
+              live=$(yq '.image.digest' "$prod_file")
+            fi
+
+            if [ "$approved" = "$live" ]; then
               continue # already in prod
             fi
 
-            commit=$(git log --diff-filter=A --format=%H -n 1 -- "$config")
+            # The last PR to change this file is the one that approved this image.
+            commit=$(git log --format=%H -n 1 -- "$config")
+
             pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" --jq '[.[] | select(.merged_at)][0].number // empty')
 
             if [ ! -f "$dev_file" ]; then
@@ -221,7 +230,7 @@ jobs:
         run: bash scripts/apply.sh apply prod
       # applies that same saved plan, only if it has changes
 
-  # Runs only if the apply passed. Puts the image already running in dev into prod.
+  # Runs only if the apply passed. Puts the approved image into prod.
   promote:
     name: Promote images to prod
     needs: [pending, apply-prod]
@@ -229,6 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       id-token: write
     steps:
       - name: Generate GitOps writer token
@@ -246,13 +256,18 @@ jobs:
           ref: main
           token: ${{ steps.gitops.outputs.token }}
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: platform
+          persist-credentials: false
+
       - name: Log in to AWS
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
           aws-region: eu-west-2
 
-      - name: Copy the dev image into prod
+      - name: Put the approved image into prod
         env:
           SERVICES: ${{ needs.pending.outputs.services }}
         run: |
@@ -261,12 +276,13 @@ jobs:
           git config user.email "linkly-gitops-writer[bot]@users.noreply.github.com"
 
           for service in $SERVICES; do
+            config="platform/terraform/services/prod/$service.json"
             dev_file="dev/$service/values.yaml"
             prod_file="prod/$service/values.yaml"
-            digest=$(yq '.image.digest' "$dev_file")
+            digest=$(jq -r '.image.digest' "$config")
 
             if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-              echo "::error::$dev_file has no valid image.digest"
+              echo "::error::$config has no valid image.digest"
               exit 1
             fi
 
@@ -275,18 +291,24 @@ jobs:
               cp "$dev_file" "$prod_file"
             fi
 
-            # The copied file has dev's database settings, so swap in prod's.
+            # A copied file has dev's database settings, so swap in prod's. Other settings are kept.
             if [ "$(yq '.env.DB_HOST' "$prod_file")" != "null" ]; then
               settings=$(aws rds describe-db-instances \
                 --db-instance-identifier "$service-prod" \
                 --query 'DBInstances[0].{DB_HOST: Endpoint.Address, DB_SECRET_ARN: MasterUserSecret.SecretArn}' \
                 --output json)
               jq -e '.DB_HOST and .DB_SECRET_ARN' <<< "$settings" > /dev/null
-              SETTINGS="$settings" yq -i '.env = env(SETTINGS)' "$prod_file"
+              SETTINGS="$settings" yq -i '.env += env(SETTINGS)' "$prod_file"
             fi
 
             DIGEST="$digest" yq -i '.image.digest = strenv(DIGEST)' "$prod_file"
             git add "$prod_file"
+
+            if git diff --cached --quiet; then
+              echo "$service already has this image in prod"
+              continue
+            fi
+
             git commit -m "Promote $service to prod"
           done
 

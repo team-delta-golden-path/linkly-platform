@@ -10,20 +10,14 @@ workflow_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
 failed=0
 
-# Where the dashboard is and how to open it. Grafana has no public address.
 dashboard_help() {
-  local uid="$1-$2"
+  local host="grafana.$2.delta.tm-ibrahimali.com"
 
-  cat <<EOF
-Dashboard: \`/d/$uid\`. Grafana is internal, so turn Tailscale on and run:
+  if [[ "$2" == "prod" ]]; then
+    host="grafana.delta.tm-ibrahimali.com"
+  fi
 
-\`\`\`bash
-aws eks update-kubeconfig --name linkly-eks-$2 --region eu-west-2
-kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
-\`\`\`
-
-Then open http://localhost:3000/d/$uid and sign in. No access? Ask the platform team.
-EOF
+  echo "[Open the dashboard](https://$host/d/$1-$2) and sign in with GitHub."
 }
 
 for config in terraform/services/dev/*.json; do

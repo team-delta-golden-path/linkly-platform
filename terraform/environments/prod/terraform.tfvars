@@ -101,4 +101,4 @@ tailscale_router_tags = {
   Component  = "remote-access"
 }
 
-
+database_alerts_topic_arn = "arn:aws:sns:eu-west-2:338598051212:linkly-database-alerts"

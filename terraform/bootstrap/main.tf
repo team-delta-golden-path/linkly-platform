@@ -128,3 +128,17 @@ module "acm" {
     Component  = "certificates"
   }
 }
+
+module "database_alerts" {
+  source                   = "./modules/database-alerts"
+  slack_team_id            = "T0CP9UMJNMP"
+  slack_channel_id         = "C0D0F0F679S"
+  permissions_boundary_arn = module.github_oidc.boundary_arn
+
+  tags = {
+    Team       = "platform"
+    Service    = "platform"
+    CostCentre = "platform"
+    Component  = "monitoring"
+  }
+}

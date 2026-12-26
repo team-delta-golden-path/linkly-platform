@@ -73,3 +73,72 @@ resource "aws_db_instance" "this" {
     ignore_changes = [final_snapshot_identifier]
   }
 }
+
+resource "aws_cloudwatch_metric_alarm" "low_storage" {
+  alarm_name          = "${local.identifier}-db-low-storage"
+  alarm_description   = "${local.identifier} database has less than 4 GB of storage left."
+  namespace           = "AWS/RDS"
+  metric_name         = "FreeStorageSpace"
+  statistic           = "Minimum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "LessThanThreshold"
+  threshold           = 4294967296
+  alarm_actions       = [var.alarm_topic_arn]
+  ok_actions          = [var.alarm_topic_arn]
+
+  dimensions = {
+    DBInstanceIdentifier = aws_db_instance.this.identifier
+  }
+
+  tags = var.tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "high_iops" {
+  alarm_name          = "${local.identifier}-db-high-iops"
+  alarm_description   = "${local.identifier} database has been close to its disk speed limit for 15 minutes."
+  evaluation_periods  = 3
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 2400
+  alarm_actions       = [var.alarm_topic_arn]
+  ok_actions          = [var.alarm_topic_arn]
+
+  metric_query {
+    id          = "total"
+    expression  = "reads + writes"
+    label       = "Total IOPS"
+    return_data = true
+  }
+
+  metric_query {
+    id = "reads"
+
+    metric {
+      namespace   = "AWS/RDS"
+      metric_name = "ReadIOPS"
+      period      = 300
+      stat        = "Average"
+
+      dimensions = {
+        DBInstanceIdentifier = aws_db_instance.this.identifier
+      }
+    }
+  }
+
+  metric_query {
+    id = "writes"
+
+    metric {
+      namespace   = "AWS/RDS"
+      metric_name = "WriteIOPS"
+      period      = 300
+      stat        = "Average"
+
+      dimensions = {
+        DBInstanceIdentifier = aws_db_instance.this.identifier
+      }
+    }
+  }
+
+  tags = var.tags
+}

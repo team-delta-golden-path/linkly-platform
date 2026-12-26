@@ -53,3 +53,8 @@ variable "tags" {
   description = "Tags for every resource. Should include Team, Service and CostCentre."
   type        = map(string)
 }
+
+variable "alarm_topic_arn" {
+  description = "SNS topic the database alarms are sent to."
+  type        = string
+}

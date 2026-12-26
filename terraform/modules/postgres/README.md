@@ -18,6 +18,7 @@ module "payments_db" {
   allowed_security_group_id   = module.vpc.eks_nodes_security_group_id
   deletion_protection_enabled = false
   final_snapshot_enabled      = false
+  alarm_topic_arn             = "arn:aws:sns:eu-west-2:338598051212:linkly-database-alerts"
 
   tags = {
     Team       = "payments"

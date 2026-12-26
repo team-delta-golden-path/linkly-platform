@@ -83,3 +83,8 @@ variable "tailscale_router_tags" {
   description = "Tags for the Tailscale subnet router resources"
   type        = map(string)
 }
+
+variable "database_alerts_topic_arn" {
+  description = "SNS topic that sends database alarms to Slack."
+  type        = string
+}

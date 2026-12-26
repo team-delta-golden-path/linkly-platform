@@ -62,6 +62,7 @@ module "postgres" {
   allowed_security_group_id   = module.vpc.eks_nodes_security_group_id
   deletion_protection_enabled = false
   final_snapshot_enabled      = false
+  alarm_topic_arn             = var.database_alerts_topic_arn
   tags                        = local.service_tags[each.key]
 
   depends_on = [terraform_data.service_validation]

@@ -155,3 +155,13 @@ The dev comment ends with a reminder to check dev and then run prod. A run for a
 - Keep the job timeout under 1 hour, the length of the AWS login.
 - Keep the `if: github.ref == 'refs/heads/main'` on the dev and prod jobs.
 - Bootstrap is never applied by this pipeline. It is applied by hand with SSO and recorded in `docs/infra-changelog.md`.
+
+## How services reach dev
+
+**Deploy services (dev)** runs after each dev apply, after repository setup, and whenever a service pushes an image to ECR. For each service in `terraform/services/dev` it does one of these:
+
+- **New service:** deploys its first image.
+- **Newer image in ECR:** checks the signature and SBOM, then deploys it. An image that fails the checks never ships, and the running version stays up. An image pushed less than 15 minutes ago may still be waiting for its signature, so that run only warns, and the run started by the signature deploys it. Settings a team added to the values file by hand are kept.
+- **Last deploy failed or stopped half way:** tries again. To retry by hand, run **Deploy services (dev)** from the Actions tab.
+
+One broken service does not stop the others. The run still goes red at the end and names the service.

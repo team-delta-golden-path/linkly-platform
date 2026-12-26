@@ -114,7 +114,8 @@ locals {
         "environment",
         "request",
         "source",
-        "resources"
+        "resources",
+        "image"
       ]),
       false
     )

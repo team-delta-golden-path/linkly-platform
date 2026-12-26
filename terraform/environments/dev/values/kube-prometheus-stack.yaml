@@ -29,6 +29,27 @@ prometheus:
             requests:
               storage: 20Gi
 
+alertmanager:
+  alertmanagerSpec:
+    secrets:
+      - alertmanager-slack
+  config:
+    route:
+      receiver: "null"
+      routes:
+        - receiver: slack
+          matchers:
+            - alertname = "ServiceDown"
+    receivers:
+      - name: "null"
+      - name: slack
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/url
+            channel: "#all-linkly"
+            send_resolved: true
+            title: "{{ .Status | toUpper }}: {{ .CommonAnnotations.summary }}"
+            text: "{{ .CommonAnnotations.description }}"
+
 grafana:
   grafana.ini:
     auth.anonymous:
@@ -60,3 +81,21 @@ extraManifests:
       tagSpecification_2: "Service=monitoring"
       tagSpecification_3: "Environment=dev"
       tagSpecification_4: "CostCentre=platform"
+
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: alertmanager-slack
+      namespace: monitoring
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+      target:
+        name: alertmanager-slack
+        creationPolicy: Owner
+      data:
+        - secretKey: url
+          remoteRef:
+            key: linkly/dev/platform/alertmanager-slack-webhook

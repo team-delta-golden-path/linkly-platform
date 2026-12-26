@@ -1,6 +1,6 @@
 # Slack alerts
 
-Service and database alerts go to `#all-linkly`.
+Service alerts go to `#all-linkly`. Database alerts go to `#database-alerts`.
 
 | Alert | Comes from | Reaches Slack through |
 | --- | --- | --- |

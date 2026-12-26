@@ -20,7 +20,9 @@ APPROVED_TEAMS = {
 }
 
 RESERVED_NAMES = {
+    "argocd",
     "demo-svc",
+    "grafana",
     "other-svc",
 }
 

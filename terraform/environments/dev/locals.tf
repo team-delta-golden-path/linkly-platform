@@ -28,7 +28,9 @@ locals {
   ])
 
   reserved_service_names = toset([
+    "argocd",
     "demo-svc",
+    "grafana",
     "other-svc"
   ])
 

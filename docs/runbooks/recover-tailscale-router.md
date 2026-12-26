@@ -2,7 +2,7 @@
 
 Rebuilds the Tailscale router in dev or prod when it has died. The router is the only way to reach that environment's private EKS API, so without it `kubectl` and the Terraform pipeline both time out.
 
-Live services keep running while the router is down, because users reach them through the load balancer. Expect the rebuild to take about 5 to 10 minutes.
+Live services keep running while the router is down, because users reach them through the load balancer. Expect the rebuild to take about 2 to 5 minutes, plus any time spent waiting in the queue.
 
 ## When to use it
 

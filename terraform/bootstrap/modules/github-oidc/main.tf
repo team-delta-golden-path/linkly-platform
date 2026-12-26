@@ -82,7 +82,7 @@ resource "aws_iam_policy" "boundary" {
         Resource = "*"
       },
       {
-        Sid    = "DenyChangingOwnRole"
+        Sid    = "DenyChangingPipelineRoles"
         Effect = "Deny"
         Action = [
           "iam:UpdateAssumeRolePolicy",
@@ -92,7 +92,7 @@ resource "aws_iam_policy" "boundary" {
           "iam:DetachRolePolicy",
           "iam:DeleteRole"
         ]
-        Resource = local.role_arn
+        Resource = local.protected_role_arns
       },
       {
         Sid    = "DenyChangingOwnPermissions"
@@ -189,8 +189,9 @@ resource "aws_iam_role_policy_attachment" "pipeline" {
 ######### read-only plan role
 
 resource "aws_iam_role" "plan" {
-  name = "${var.role_name}-plan"
-  tags = var.tags
+  name                 = "${var.role_name}-plan"
+  permissions_boundary = aws_iam_policy.boundary.arn
+  tags                 = var.tags
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

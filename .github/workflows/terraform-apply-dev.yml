@@ -16,7 +16,7 @@ env:
   TF_VERSION: "^1.10.0"
 
 jobs:
-  # Runs on every merge that changes terraform/. Applies dev only. Prod is applied by hand with "Terraform apply (prod)".
+  # Runs on every push to main. Applies dev only. Prod is applied by hand with "Terraform apply (prod)", except approved promotions.
   apply-dev:
     name: Apply (dev)
     # runs only on main, so a manual run from any other branch shows as skipped

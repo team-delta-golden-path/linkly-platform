@@ -1,6 +1,22 @@
-# Terraform State Bootstrap
+# Terraform Bootstrap
 
-## How It Was Created
+Bootstrap holds what must survive a teardown. It has its own state and is applied by hand, never by the pipeline.
+
+| Module | What it creates |
+| --- | --- |
+| `s3` | The dev and prod state buckets |
+| `github_oidc` | The GitHub OIDC provider, pipeline roles and permissions boundary |
+| `ecr_push_role` | The role that service builds use to push images |
+| `ecr` | ECR repositories and the template for new ones |
+| `route53` | The DNS zone |
+| `people_access` | The `LinklyPlatformEngineers` IAM group and its policies |
+| `budget_alerts` | The monthly budget and its Slack alerts |
+| `orchestration` | The DynamoDB table that tracks service requests |
+| `platform_dispatcher` | The Lambda function that starts deployments |
+| `acm` | The public TLS certificate |
+| `database_alerts` | The Slack alerts for database alarms |
+
+## How the State Buckets Were Created
 
 Two S3 buckets were provisioned for the dev and prod environments using a reusable Terraform module with `for_each`.
 
@@ -10,7 +26,7 @@ Both buckets are configured with:
 - Encryption at rest through AWS default SSE-S3 encryption.
 - All public access blocked.
 - Accidental deletion protection through `prevent_destroy`.
-- Team, Service, Environment and CostCentre tags.
+- Team, Component and Environment tags.
 
 The buckets were initially provisioned using local Terraform state. From `terraform/bootstrap/`:
 
@@ -37,13 +53,13 @@ The bootstrap infrastructure only needs to be provisioned once. Engineers can re
 **Prerequisites:**
 
 - Terraform 1.10 or later.
-- AWS CLI configured with an authorised SSO profile.
-- Appropriate IAM permissions.
+- A recent AWS CLI v2 (for `aws login`).
+- An IAM user in the `LinklyPlatformEngineers` group. Some bootstrap changes, such as to the pipeline roles, need admin permissions beyond this group.
 
 Authenticate with AWS:
 
 ```bash
-aws sso login --profile <profile-name>
+aws login --profile <profile-name>
 export AWS_PROFILE=<profile-name>
 ```
 

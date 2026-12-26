@@ -1,8 +1,15 @@
 # Apply pipeline
 
-There are two apply workflows. Dev applies on its own after a merge. Prod is applied by a platform engineer, by hand, once dev has been checked. Nobody runs `terraform apply` from a laptop. The PR checks and plan (see `terraform-pr.yml`) happen before the merge.
+Four workflows apply Terraform. Nobody runs `terraform apply` for dev or prod from a laptop. The PR checks and plan (see `terraform-pr.yml`) happen before the merge.
 
-The files are `.github/workflows/terraform-apply-dev.yml`, `.github/workflows/terraform-apply-prod.yml`, `scripts/apply.sh` and `scripts/post-apply-comment.js`.
+| Workflow | When it runs | What it applies |
+| --- | --- | --- |
+| Terraform apply (dev) | Every push to `main`, or by hand | `terraform/environments/dev` |
+| Terraform apply (repositories) | Every push to `main`, or by hand | `terraform/repositories` |
+| Terraform apply (prod) | By hand only, once dev has been checked | `terraform/environments/prod` |
+| Promote services (prod) | After a successful dev apply, only when an approved promotion is waiting, or by hand to retry | The prod resources for the promoted services |
+
+The files are `.github/workflows/terraform-apply-dev.yml`, `terraform-apply-repositories.yml`, `terraform-apply-prod.yml`, `promote-service-prod.yml`, `scripts/apply.sh` and `scripts/post-apply-comment.js`.
 
 ## How a change reaches AWS
 
@@ -11,9 +18,13 @@ When you add something, for example an S3 bucket, write it in both `terraform/en
 1. Open the PR. The plan checks run and show what would change in dev and prod.
 2. After approval and merge, **Terraform apply (dev)** starts on its own and applies dev. It comments on the merged PR with the result.
 3. Check dev. If you are happy, open **Actions**, then **Terraform apply (prod)**, then **Run workflow**, and choose `main`.
-4. Prod runs the same steps as dev and comments on the same PR.
+4. Prod runs the plan and apply steps and comments on the same PR.
 
 The PR checks are not run again after the merge. The ruleset on `main` already needs "Terraform PR summary" to pass and the branch to be up to date, so what is on `main` is what was reviewed.
+
+## Promotions apply to prod on their own
+
+A promotion is a PR that changes `terraform/services/prod/`, for a new service or a new version of a live one. After it merges with 2 approvals and the dev apply succeeds, **Promote services (prod)** plans prod. It only creates queues, buckets, DynamoDB tables, Postgres databases and service permissions. If anything else would change, it stops, and a platform engineer runs **Terraform apply (prod)** first. It then puts the approved image into prod in `linkly-gitops`.
 
 ## The steps in each workflow
 
@@ -22,9 +33,12 @@ The PR checks are not run again after the merge. The ruleset on `main` already n
 | Check this is the latest commit | Stops if a newer commit has landed on `main` |
 | Check dev has this code (prod only) | Stops unless dev has been applied with this code. See below |
 | Log in to AWS | Uses the `github-actions-pipeline` role through OIDC, with no stored keys |
+| Prepare orchestration records (dev only) | Records the progress of the service requests this run affects |
+| Join the tailnet | Connects the runner to Tailscale so it can reach the private EKS API |
 | Terraform init | Connects to the state in S3. Retried if AWS or GitHub has a temporary problem |
 | Terraform plan | Saves the plan to a file and writes it in the run summary |
 | Terraform apply | Applies that same saved plan file. Skipped if the plan has no changes |
+| Report infrastructure readiness (dev only) | Marks the infrastructure as ready for those requests |
 
 A last job posts one comment on the merged PR with the result and a log link.
 
@@ -59,9 +73,9 @@ The plan is saved to a file and then applied. AWS gets exactly what that plan sh
 
 ### One apply at a time
 
-Merges can land close together. Terraform keeps a record of what it has built (the state) and puts a lock on it while it works. If two applies ran together, they would fight over that record. A queue (`concurrency`) makes the second one wait. GitHub keeps only one waiting run, and a newer one replaces an older one. That is fine, because every run applies all of `main`, so nothing is lost.
+Merges can land close together. Terraform keeps a record of what it has built (the state) and puts a lock on it while it works. If two applies ran together, they would fight over that record. A queue (`concurrency`) makes the second one wait. It uses `queue: max`, so waiting runs line up and a newer one does not replace an older one.
 
-The dev and prod apply workflows and the "Terraform destroy (dev)" and "Terraform destroy (prod)" workflows share one queue, so none of them can overlap.
+The dev and prod apply, destroy, promote and deploy workflows share one queue, so none of them can overlap. The repositories apply has its own queue.
 
 ### Old runs are skipped (the stale check)
 
@@ -81,7 +95,7 @@ The question is asked inside the job, not in a separate job. "Re-run failed jobs
 
 Each run plans its environment from the code on `main` and applies the difference. If nothing changed, the plan is empty and nothing is applied. If something is missing in AWS that `main` describes, the plan creates it.
 
-This means a merge rebuilds dev if it has been torn down. If dev was destroyed with the "Terraform destroy (dev)" workflow, the next merge that changes `terraform/` plans everything for dev again, including EKS and NAT gateways, and applies it. There is no check that stops this. Prod is not affected, because prod never applies on a merge. After "Terraform destroy (prod)", prod stays down until someone runs **Terraform apply (prod)** again.
+This means a merge rebuilds dev if it has been torn down. If dev was destroyed with the "Terraform destroy (dev)" workflow, the next push to `main`, even one that only changes docs, plans everything for dev again, including EKS and NAT gateways, and applies it. There is no check that stops this. A merge only reaches prod through an approved promotion, which stops if anything else would change. After "Terraform destroy (prod)", prod stays down until someone runs **Terraform apply (prod)** again.
 
 ### The job stops after 50 minutes
 
@@ -91,7 +105,7 @@ The AWS login lasts 1 hour and cannot be renewed. If a job ran longer, the login
 
 **Terraform apply (dev)** can also be started from the Actions tab on `main`. It works the same as a merge: it plans dev from `main` and applies whatever is different. Use it to bring dev back after the destroy workflow, or to apply `main` on demand. A manual dev run does not post a PR comment. Read the results in the run summary.
 
-If bootstrap was torn down, apply it first by hand with SSO. The pipeline cannot do this, because it needs the role that bootstrap creates. See `terraform/bootstrap/README.md`.
+If bootstrap was torn down, apply it first by hand (see `terraform/bootstrap/README.md`). The pipeline cannot do this, because it needs the role that bootstrap creates.
 
 ## Destroy prod
 
@@ -122,10 +136,10 @@ A lock gets stuck only if a run is killed before Terraform can release it, for e
 
 1. **Check no apply is running.** In GitHub, open **Actions** and look at **Terraform apply (dev)**, **Terraform apply (prod)**, **Terraform destroy (dev)** and **Terraform destroy (prod)** for runs that are in progress or Queued. Clearing a lock during a live apply could let two things write the state at once.
 2. **Check the lock is old.** Open the failed run's log. The error shows the lock ID, who holds it and when it was created. If it was created longer ago than the 50-minute job limit, the run that held it is gone.
-3. **Remove the lock.** Log in with SSO, then run the following for the environment with the problem (use `prod` for prod):
+3. **Remove the lock.** Log in with `aws login`, then run the following for the environment with the problem (use `prod` for prod):
 
    ```bash
-   aws sso login --profile <profile-name>
+   aws login --profile <profile-name>
    export AWS_PROFILE=<profile-name>
    terraform -chdir=terraform/environments/dev init
    terraform -chdir=terraform/environments/dev force-unlock <ID>
@@ -154,7 +168,7 @@ The dev comment ends with a reminder to check dev and then run prod. A run for a
 - Do not add `environment:` to an apply job. It changes the OIDC subject and AWS would refuse the login.
 - Keep the job timeout under 1 hour, the length of the AWS login.
 - Keep the `if: github.ref == 'refs/heads/main'` on the dev and prod jobs.
-- Bootstrap is never applied by this pipeline. It is applied by hand with SSO and recorded in `docs/infra-changelog.md`.
+- Bootstrap is never applied by this pipeline. It is applied by hand and recorded in `docs/infra-changelog.md`.
 
 ## How services reach dev
 

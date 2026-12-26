@@ -11,7 +11,7 @@ function describe(job, runUrl, env) {
     if (conclusion('Terraform init') === 'skipped') return { result: 'skipped, not the latest commit', stale: true };
 
     if (env === 'repositories') {
-      if (conclusion('Initialise repositories') !== 'success') {
+      if (conclusion('Initialise service repositories') !== 'success') {
         return {
           result: '**INCOMPLETE**',
           next: '- **Repositories:** repository initialisation did not complete. Check the workflow log.'
@@ -44,7 +44,7 @@ function describe(job, runUrl, env) {
     next = '- **Repositories:** check the provisioner GitHub App credentials, installation and permissions.';
   } else if (where === 'Resolve template version') {
     next = '- **Repositories:** check that the configured template version exists and the provisioner App can access it.';
-  } else if (where === 'Initialise repositories') {
+  } else if (where === 'Initialise service repositories') {
     next = '- **Repositories:** Terraform may have provisioned the repositories successfully. Check the initialisation error and re-run the failed job after resolving it. Do not manually recreate the repositories.';
   } else {
     next = `- **${env}:** see the log. If it was a timeout or rate limit, use "Re-run failed jobs".`;

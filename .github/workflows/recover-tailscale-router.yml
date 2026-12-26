@@ -1,0 +1,97 @@
+name: Recover Tailscale router
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which environment's router to rebuild
+        type: choice
+        options: [dev, prod]
+        required: true
+
+concurrency:
+  group: terraform-apply
+  queue: max
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "^1.10.0"
+
+jobs:
+  # Rebuilds one environment's Tailscale router when it is lost. A normal apply cannot do it, because the Helm provider
+  # needs the router to reach the private EKS API. Steps are in docs/runbooks/recover-tailscale-router.md
+  recover:
+    name: Rebuild the router (${{ inputs.environment }})
+    # runs only on main, so a run from any other branch shows as skipped
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TARGET_ENV: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      # always uses the newest code on main, even if this run waited in the queue or is a re-run
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
+          aws-region: eu-west-2
+      # logs in to AWS with the apply role through OIDC, with no stored keys
+
+      - name: Check the cluster exists
+        id: cluster
+        run: |
+          endpoint=$(aws eks describe-cluster --name "linkly-eks-$TARGET_ENV" --query cluster.endpoint --output text) || {
+            echo "::error::Could not find linkly-eks-$TARGET_ENV. If $TARGET_ENV was torn down, run Terraform apply ($TARGET_ENV) instead."
+            exit 1
+          }
+          echo "endpoint=$endpoint" >> "$GITHUB_OUTPUT"
+      # stops here if the environment was torn down, so it never builds a router with no cluster behind it
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      # installs Terraform at the version set in TF_VERSION
+
+      - name: Terraform init
+        run: bash scripts/apply.sh init "$TARGET_ENV"
+      # connects to the state in S3, retrying temporary failures
+
+      - name: Terraform plan (router only)
+        run: |
+          bash scripts/apply.sh plan "$TARGET_ENV" \
+            -target=module.tailscale_subnet_router \
+            -replace=module.tailscale_subnet_router.aws_instance.this
+      # -target leaves the Helm releases out, so the plan works without the router
+      # -replace rebuilds the router even if the instance still exists but is stopped or broken
+
+      - name: Terraform apply (router only)
+        run: bash scripts/apply.sh apply "$TARGET_ENV"
+      # applies that same saved plan
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+      # joins Tailscale as a short-lived tag:ci device, to test the new router from outside the VPC
+
+      - name: Wait for the EKS API through the new router
+        env:
+          ENDPOINT: ${{ steps.cluster.outputs.endpoint }}
+        run: |
+          curl -sSk -o /dev/null --connect-timeout 5 --retry 40 --retry-delay 10 --retry-all-errors "$ENDPOINT/livez"
+          echo "The $TARGET_ENV EKS API answers through the new router." >> "$GITHUB_STEP_SUMMARY"
+      # the API is private, so an answer proves the router works. Tries for about 10 minutes while the router boots

@@ -1,6 +1,6 @@
 # Apply pipeline
 
-Four workflows apply Terraform. Nobody runs `terraform apply` for dev or prod from a laptop. The PR checks and plan (see `terraform-pr.yml`) happen before the merge.
+Five workflows apply Terraform. Nobody runs `terraform apply` for dev or prod from a laptop. The PR checks and plan (see `terraform-pr.yml`) happen before the merge.
 
 | Workflow | When it runs | What it applies |
 | --- | --- | --- |
@@ -8,8 +8,9 @@ Four workflows apply Terraform. Nobody runs `terraform apply` for dev or prod fr
 | Terraform apply (repositories) | Every push to `main`, or by hand | `terraform/repositories` |
 | Terraform apply (prod) | By hand only, once dev has been checked | `terraform/environments/prod` |
 | Promote services (prod) | After a successful dev apply, only when an approved promotion is waiting, or by hand to retry | The prod resources for the promoted services |
+| Recover Tailscale router | By hand only, when a router is lost | Only the router, in dev or prod |
 
-The files are `.github/workflows/terraform-apply-dev.yml`, `terraform-apply-repositories.yml`, `terraform-apply-prod.yml`, `promote-service-prod.yml`, `scripts/apply.sh` and `scripts/post-apply-comment.js`.
+The files are `.github/workflows/terraform-apply-dev.yml`, `terraform-apply-repositories.yml`, `terraform-apply-prod.yml`, `promote-service-prod.yml`, `recover-tailscale-router.yml`, `scripts/apply.sh` and `scripts/post-apply-comment.js`.
 
 ## How a change reaches AWS
 
@@ -75,7 +76,7 @@ The plan is saved to a file and then applied. AWS gets exactly what that plan sh
 
 Merges can land close together. Terraform keeps a record of what it has built (the state) and puts a lock on it while it works. If two applies ran together, they would fight over that record. A queue (`concurrency`) makes the second one wait. It uses `queue: max`, so waiting runs line up and a newer one does not replace an older one.
 
-The dev and prod apply, destroy, promote and deploy workflows share one queue, so none of them can overlap. The repositories apply has its own queue.
+The dev and prod apply, destroy, promote and deploy workflows and "Recover Tailscale router" share one queue, so none of them can overlap. The repositories apply has its own queue.
 
 ### Old runs are skipped (the stale check)
 
@@ -122,6 +123,7 @@ AWS may be partly changed. Terraform keeps what it created, and there is no auto
 | The AWS login failed | Check that the apply role exists and that bootstrap is up |
 | "Check dev has this code" failed (prod) | Read the run summary. Fix or wait for dev, check it, then run prod again |
 | Init or plan failed with a timeout or rate limit | Use "Re-run failed jobs" |
+| Plan keeps timing out on the EKS API, and the router is offline in Tailscale | Follow [Recover a lost Tailscale router](runbooks/recover-tailscale-router.md) |
 | Apply failed with a timeout or rate limit | Use "Re-run failed jobs". It plans again and carries on |
 | Apply failed with another error | Read the error in the run summary and fix it with a new reviewed PR |
 | "Error acquiring the state lock" | See the next section |
@@ -134,7 +136,7 @@ If dev fails, prod is blocked until dev has been applied successfully with the s
 
 A lock gets stuck only if a run is killed before Terraform can release it, for example by a timeout. The next run then fails with "Error acquiring the state lock".
 
-1. **Check no apply is running.** In GitHub, open **Actions** and look at **Terraform apply (dev)**, **Terraform apply (prod)**, **Terraform destroy (dev)** and **Terraform destroy (prod)** for runs that are in progress or Queued. Clearing a lock during a live apply could let two things write the state at once.
+1. **Check no apply is running.** In GitHub, open **Actions** and look at **Terraform apply (dev)**, **Terraform apply (prod)**, **Terraform destroy (dev)**, **Terraform destroy (prod)**, **Promote services (prod)** and **Recover Tailscale router** for runs that are in progress or Queued. Clearing a lock during a live apply could let two things write the state at once.
 2. **Check the lock is old.** Open the failed run's log. The error shows the lock ID, who holds it and when it was created. If it was created longer ago than the 50-minute job limit, the run that held it is gone.
 3. **Remove the lock.** Log in with `aws login`, then run the following for the environment with the problem (use `prod` for prod):
 

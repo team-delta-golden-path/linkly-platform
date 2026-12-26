@@ -7,12 +7,14 @@
 #   dev-first - prod only. Stops unless the latest dev apply succeeded and no Terraform code has changed since it.
 #            Writes dev_sha=<the commit dev was applied from>
 #   init  - terraform init, retried only for temporary errors
-#   plan  - saves the plan to a file and writes changes=true|false to GITHUB_OUTPUT
+#   plan  - saves the plan to a file and writes changes=true|false to GITHUB_OUTPUT. Anything after ENVIRONMENT is
+#           passed to terraform plan, for example -target (used by recover-tailscale-router.yml)
 #   apply - applies exactly that saved plan file. Never retried: a failed apply is fixed by a person
 set -uo pipefail
 
 stage="${1:-}"
 env="${2:-}"
+plan_args=("${@:3}")
 
 case "$env" in
   dev | prod)
@@ -135,7 +137,7 @@ case "$stage" in
   plan)
     # Locking stays on so a plan never overlaps a hand apply. Exit codes: 0 no changes, 2 changes.
     OK_CODES="0 2" bash scripts/run-with-retry.sh "$tmp/plan-$env.txt" \
-      terraform -chdir="$dir" plan -input=false -no-color -lock-timeout=2m -detailed-exitcode -out="$plan_file"
+      terraform -chdir="$dir" plan -input=false -no-color -lock-timeout=2m -detailed-exitcode -out="$plan_file" "${plan_args[@]}"
     code=$?
     case "$code" in
       0) echo "changes=false" >> "$output" ;;

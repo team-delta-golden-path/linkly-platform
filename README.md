@@ -1,6 +1,8 @@
 # linkly-platform
 Core Terraform: VPC, EKS, IAM, NAT, Core add-ons
 
+Also the AWS resources each service asks for (queues, buckets, DynamoDB tables, Postgres), service repositories, the records that track service requests, and bootstrap.
+
 Applied changes are recorded in [docs/infra-changelog.md](docs/infra-changelog.md).
 
 ## Pre-commit

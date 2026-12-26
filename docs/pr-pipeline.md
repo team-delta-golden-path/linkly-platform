@@ -14,7 +14,7 @@ The workflow starts on every pull request that targets `main`. Four checks run s
 | Terraform validate | Runs `terraform validate` on every environment, `bootstrap` and every module, then the repo's standards checks |
 | TFLint | Lints every Terraform folder using `.tflint.hcl`. Fails on notices and warnings too |
 | Trivy | Security scan of `terraform/`. Fails on any HIGH or CRITICAL finding |
-| Plan (dev) and Plan (prod) | Run only after the four checks pass. Plan each environment and post the plan on the PR |
+| Plan (dev), Plan (prod) and Plan (repositories) | Run only after the four checks pass. Plan each one and post the plan on the PR |
 | Terraform PR summary | Always runs. Posts one status comment and passes or fails the PR |
 
 The checks need no AWS access and no state. Only the plan jobs log in to AWS.
@@ -23,7 +23,7 @@ The checks need no AWS access and no state. Only the plan jobs log in to AWS.
 
 ### Validate
 
-`scripts/validate.sh` goes through `environments/dev`, `environments/prod`, `bootstrap` and every folder in `modules/`. For each one it runs `terraform init -backend=false` (so no state is needed) and then `terraform validate`. A failure in one folder does not stop the others, so one run shows every broken folder.
+`scripts/validate.sh` goes through `environments/dev`, `environments/prod`, `bootstrap`, `repositories` and every folder in `modules/`. For each one it runs `terraform init -backend=false` (so no state is needed) and then `terraform validate`. A failure in one folder does not stop the others, so one run shows every broken folder.
 
 It then runs `scripts/standards.sh`, which checks the rules from `docs/terraform-standards.md` that TFLint cannot:
 
@@ -47,7 +47,7 @@ Trivy scans `terraform/` for security problems. If a finding has to stay, add a 
 
 ## The plan
 
-The plan job runs twice, once for dev and once for prod. They are independent (`fail-fast: false`), so a failure in one does not cancel the other.
+The plan job runs three times: dev, prod and repositories. They are independent (`fail-fast: false`), so a failure in one does not cancel the others. The repositories plan does not join the tailnet.
 
 | Step | What it does |
 | --- | --- |
@@ -73,7 +73,7 @@ The plan runs with `-lock=false`, so a PR plan never holds the state lock and ca
 
 ### The plan comment
 
-Each environment has one comment, found by a hidden marker (`terraform-plan:dev` or `terraform-plan:prod`). A new push updates the same comment, so the PR does not fill up with old plans.
+Each environment has one comment, found by a hidden marker (`terraform-plan:dev`, `terraform-plan:prod` or `terraform-plan:repositories`). A new push updates the same comment, so the PR does not fill up with old plans.
 
 - The full plan is inside a "Show full output" fold. It is cut at 60,000 characters to fit in a comment, with a link to the full log.
 - On failure, the top of the comment shows the failed step, the first 12 lines from the first `Error` and a next action: re-run the failed jobs for a temporary failure, or fix the code and push for a permanent one.

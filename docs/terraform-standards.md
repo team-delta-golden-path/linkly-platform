@@ -14,12 +14,12 @@ Each module in `terraform/modules/<name>/` uses the same files. `main.tf`, `vari
 | `outputs.tf` | Outputs. Every output has `description` |
 | `locals.tf` | All `locals` blocks |
 | `data.tf` | All `data` sources |
-| `README.md` | One paragraph on what the module makes, and an example call |
+| `README.md` | One paragraph on what the module makes, and an example call. Write one for every new module; some older modules do not have one yet |
 
 ## Repeating resources: `for_each`, not `count`
 
 - Use `for_each` over a map or set with stable keys (for example AZ name). With `count`, removing one item renumbers the rest and Terraform destroys and recreates them.
-- Refer to one instance by its key, for example `aws_subnet.public["eu-west-2a"]`, never `[0]`.
+- Refer to one `for_each` instance by its key, for example `aws_subnet.public["eu-west-2a"]`. `[0]` is fine on a list output, such as `module.vpc.private_subnet_ids[0]`.
 - No on/off switch variables (`create_x = true/false`). If an environment does not need a resource, it does not call that module.
 - `for_each` is the first argument in the block, followed by a blank line.
 
@@ -53,7 +53,7 @@ S3 buckets we keep (state, logs) have versioning on and a lifecycle configuratio
 ## Tags (ADR-0013)
 
 - `Environment`, `Project` and `ManagedBy` come from provider `default_tags` in each environment.
-- `Team`, `Service` and `CostCentre` come from a `tags` input (`map(string)`) on every module, merged into every taggable resource: `tags = merge(var.tags, { Name = "..." })`.
+- `Team`, `Service` and `CostCentre` come from a `map(string)` input on each module with taggable resources, merged into every one: `tags = merge(var.tags, { Name = "..." })`. Most modules call it `tags`; vpc, iam, eks, nlb and cloudwatch use `vpc_tags`, `iam_tags`, `eks_tags`, `nlb_tags` and `cloudwatch_tags`.
 
 ## Naming
 
@@ -64,7 +64,7 @@ S3 buckets we keep (state, logs) have versioning on and a lifecycle configuratio
 ## Resources to prefer
 
 - Security group rules: `aws_vpc_security_group_ingress_rule` and `aws_vpc_security_group_egress_rule`, one rule per resource, not `aws_security_group_rule` or inline `ingress` blocks.
-- IAM policies: `data "aws_iam_policy_document"`, not `jsonencode` strings.
+- IAM policies: `data "aws_iam_policy_document"` or `jsonencode`.
 
 ## PRs
 

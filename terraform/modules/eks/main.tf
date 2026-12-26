@@ -1,7 +1,7 @@
 # EKS 1.28+ provides default envelope encryption for all Kubernetes API data using an AWS-owned KMS key.
 #trivy:ignore:AWS-0039
-#trivy:ignore:AWS-0040 Public on purpose so GitHub-hosted runners can reach the API (TEAMDELTA-88). Access still needs AWS sign-in and an EKS access entry.
-#trivy:ignore:AWS-0041 GitHub-hosted runner addresses change too often to list, so any address is allowed (TEAMDELTA-88).
+#trivy:ignore:AWS-0040 Dev and prod both turn public access off. GitHub runners use Tailscale (ADR-0015).
+#trivy:ignore:AWS-0041 Only applies if public access is turned on, which dev and prod do not do.
 resource "aws_eks_cluster" "main" {
   name     = var.cluster_name
   role_arn = var.cluster_role_arn

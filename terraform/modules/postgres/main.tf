@@ -50,9 +50,10 @@ resource "aws_db_instance" "this" {
   manage_master_user_password         = true
   iam_database_authentication_enabled = true
 
-  allocated_storage = 20
-  storage_type      = "gp3"
-  storage_encrypted = true
+  allocated_storage     = 20
+  max_allocated_storage = 100
+  storage_type          = "gp3"
+  storage_encrypted     = true
 
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = [aws_security_group.this.id]

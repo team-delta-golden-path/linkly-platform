@@ -51,9 +51,7 @@ module "eks" {
   # Dev runs on our own spot pool (TEAMDELTA-99), so general-purpose is off
   node_pools = ["system"]
 
-  # Public so GitHub-hosted runners can reach the API for Helm installs (TEAMDELTA-88).
-  # Every request still needs AWS sign-in and an EKS access entry.
-  # GitHub's runner addresses change too often to list, so any address is allowed.
+  # The API is private. GitHub runners reach it through Tailscale (ADR-0015).
   endpoint_public_access = false
 
   depends_on = [module.iam]

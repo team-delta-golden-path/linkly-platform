@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "service": "custer",
+  "team": "links",
+  "costCentre": "links",
+  "environment": "dev",
+  "request": {
+    "issue": 59,
+    "requester": "Rtaibzadah"
+  },
+  "source": {
+    "type": "repository",
+    "repository": "team-delta-golden-path/farside-app",
+    "commit": "dc2ef2062f47e45466cbb0d49de53c5c054408ac"
+  },
+  "resources": {
+    "queue": {
+      "type": "standard"
+    },
+    "bucket": {
+      "type": "versioned"
+    },
+    "dynamodb": {
+      "size": "small"
+    },
+    "postgres": {
+      "size": "small"
+    }
+  }
+}

@@ -11,6 +11,7 @@ template="$organisation/linkly-service-template"
 service=$(jq -er '.service' "$config")
 source=$(jq -er '.source.repository' "$config")
 commit=$(jq -er '.source.commit' "$config")
+language=$(jq -r '.source.language // empty' "$config")
 
 destination="$organisation/$service"
 
@@ -18,6 +19,7 @@ destination="$organisation/$service"
 [[ "$source" =~ ^team-delta-golden-path/[A-Za-z0-9._-]+$ ]]
 [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
 [[ "$template_commit" =~ ^[a-f0-9]{40}$ ]]
+[[ "$language" =~ ^(go|python)?$ ]]
 
 expected_id=$(terraform -chdir=terraform/repositories output -json repositories |
   jq -er --arg service "$service" '.[$service].id')
@@ -90,7 +92,13 @@ fetch_source "$template" "$template_commit" "$workdir/template"
 
 mkdir "$workdir/repository"
 
-git -C "$workdir/source" archive HEAD |
+files="HEAD"
+
+if [ -n "$language" ]; then
+  files="HEAD:templates/$language"
+fi
+
+git -C "$workdir/source" archive "$files" |
   tar -x -C "$workdir/repository"
 
 rm -rf "$workdir/repository/.github"

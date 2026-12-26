@@ -37,6 +37,8 @@ REQUIRED_FIELDS = {
     "resources",
 }
 
+LANGUAGES = ("go", "python")
+
 # Prod files also hold the approved image. Promote to prod in linkly-gitops writes it.
 PROD_FIELDS = REQUIRED_FIELDS | {"image"}
 
@@ -99,10 +101,17 @@ def validate_source(source):
 
     errors = []
 
-    if set(source) != {"type", "repository", "commit"}:
-        errors.append("Invalid source fields.")
-
     source_type = source.get("type")
+    fields = {"type", "repository", "commit"}
+
+    if source_type == "template" and "language" in source:
+        fields.add("language")
+
+        if source["language"] not in LANGUAGES:
+            errors.append("Unsupported language.")
+
+    if set(source) != fields:
+        errors.append("Invalid source fields.")
     repository = source.get("repository")
     commit = source.get("commit")
 

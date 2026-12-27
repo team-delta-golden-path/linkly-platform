@@ -25,7 +25,7 @@ variable "size" {
 }
 
 variable "point_in_time_recovery_enabled" {
-  description = "Keep 35 days of continuous backups so the table can be restored to any second. True in prod, false in dev."
+  description = "Keep 35 days of continuous backups so the table can be restored to any second. Off in dev and prod because we destroy both often to save cost. Turn it on for a long-lived prod."
   type        = bool
 }
 

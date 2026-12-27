@@ -1,48 +1,37 @@
 # linkly-platform
-Core Terraform: VPC, EKS, IAM, NAT, Core add-ons
 
-Also the AWS resources each service asks for (queues, buckets, DynamoDB tables, Postgres), service repositories, the records that track service requests, and bootstrap.
+Everything Linkly's services run on: the AWS infrastructure, the Kubernetes clusters, and the pipelines that build and change them. It is all code, so every change is reviewed and an environment can be rebuilt from scratch.
 
-Applied changes are recorded in [docs/infra-changelog.md](docs/infra-changelog.md).
+## How it works
 
-## Pre-commit
+1. A developer requests a service with a form in [linkly-golden-path](https://github.com/team-delta-golden-path/linkly-golden-path). The request arrives here as a pull request.
+2. The pipeline checks the change and posts a plan of what it would do in AWS. A teammate reviews and approves it.
+3. After the merge, Terraform updates dev and creates the service's AWS resources and repository.
+4. The service's repository builds, scans and signs its image.
+5. This repo checks the signature and writes the new version to [linkly-gitops](https://github.com/team-delta-golden-path/linkly-gitops). Argo CD then deploys it to the cluster.
+6. Prod is updated after two approvals, using the same image that ran in dev.
 
-Runs the same checks as the PR pipeline on your laptop, before you commit.
+## What's inside
 
-### Quick setup
+| Path | What it does |
+| --- | --- |
+| [`terraform/`](terraform/README.md) | Defines the AWS infrastructure and what runs in each cluster |
+| [`terraform/bootstrap/`](terraform/bootstrap/README.md) | Holds the permanent foundations, such as state, logins and DNS |
+| [`.github/workflows/`](.github/workflows/README.md) | Runs the pipelines that check, apply, deploy and promote |
+| `scripts/` | Holds the steps the pipelines run |
+| `docs/` | Holds the detailed guides, runbooks and change log |
 
-    brew install pre-commit tflint trivy actionlint
-    pre-commit install
-    pre-commit run --all-files
+## Good to know
 
-After `pre-commit install`, the checks run on every `git commit`. If a check fixes a file, add it and commit again.
+- **Dev and prod are separate.** Each has its own network, cluster and Terraform state.
+- **No stored AWS keys.** Pipelines log in to AWS with short-lived credentials.
+- **Private clusters.** The Kubernetes APIs are only reachable through Tailscale.
+- **Signed images only.** The clusters only run service images that our build workflow signed.
+- **Costs stay visible.** Resources are tagged by team, and environments can be removed when they are not in use.
 
-### Checks
+## Learn more
 
-| Check | What it does |
-|---|---|
-| trailing-whitespace | Removes spaces at the end of lines |
-| end-of-file-fixer | Makes every file end with a new line |
-| check-merge-conflict | Blocks files with merge conflict markers |
-| no-commit-to-branch | Blocks commits straight to main |
-| terraform_fmt | Formats Terraform files |
-| terraform_validate | Checks the Terraform is valid |
-| terraform_tflint | Finds Terraform mistakes, using `.tflint.hcl` |
-| terraform_trivy | Security scan of the Terraform (HIGH and CRITICAL) |
-| actionlint | Checks workflow files for errors |
-| gitleaks | Blocks secrets like AWS keys and tokens |
-
-
-## Check nothing is running
-
-Lists billable resources still running in eu-west-2 (NAT gateways, Elastic IPs, load balancers, EKS clusters, EC2, unattached EBS volumes, RDS databases) with their environment and uptime. It runs by itself after each destroy, for that environment only, and you can run it any time to check spend.
-
-GitHub: Actions → **Check nothing is running** → Run workflow (from main). The list shows on the run's summary page. The run fails if anything is still running.
-
-The Prometheus disks are kept after a destroy, so the check lists them and fails until they are deleted.
-
-Locally:
-
-    AWS_PROFILE=<your-profile> bash scripts/check-running.sh dev
-
-Use `dev`, `prod` or nothing for both. The workflow uses a read-only role, and the script never deletes anything. To check another resource type, add a function and one line to `CHECKS` in `scripts/check-running.sh`.
+- [How a pull request is checked](docs/pr-pipeline.md)
+- [How changes reach AWS](docs/apply-pipeline.md)
+- [Terraform standards](docs/terraform-standards.md)
+- [Architecture decisions](https://github.com/team-delta-golden-path/linkly-golden-path/tree/main/docs/adrs)

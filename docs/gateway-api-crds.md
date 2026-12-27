@@ -1,4 +1,6 @@
-## gateway-api-crds (vendored, don't edit)
+# Gateway API CRDs
+
+The `gateway-api-crds` chart in each environment's `charts` folder is a vendored copy, so don't edit it.
 
 The Gateway API standard channel CRDs, copied unchanged from kubernetes-sigs/gateway-api and wrapped in a minimal chart so Helm manages them.
 

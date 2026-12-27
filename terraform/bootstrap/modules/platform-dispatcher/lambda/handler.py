@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 from urllib.request import Request, urlopen
 
@@ -79,6 +80,10 @@ def handler(event, context):
         or event.get("detail-type") != "ECR Image Action"
         or detail.get("action-type") != "PUSH"
         or detail.get("result") != "SUCCESS"
+        # Only the application manifest carries a full Git commit tag.
+        or not re.fullmatch(r"[0-9a-f]{40}", detail.get("image-tag") or "")
+        or not re.fullmatch(r"[a-z][a-z0-9-]{2,29}", detail.get("repository-name") or "")
+        or not re.fullmatch(r"sha256:[0-9a-f]{64}", detail.get("image-digest") or "")
     ):
         return {"dispatched": False}
 

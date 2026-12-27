@@ -94,7 +94,7 @@ aws ec2 get-console-output --instance-id "$ROUTER_ID" --latest --output text | t
 | --- | --- |
 | `curl` or `dnf` keeps failing | The router has no internet access. Check that the environment's NAT gateway is `available` in the VPC console |
 | `get-secret-value` fails | The OAuth client secret is missing or was deleted. Store it again under the same name |
-| `tailscale up` fails | The OAuth client was revoked or has the wrong tag. Follow "Replacing a client secret" in the [router module README](../../terraform/modules/tailscale-subnet-router/README.md), then run the workflow again |
+| `tailscale up` fails | The OAuth client was revoked or has the wrong tag. Follow "Replacing a client secret" in the [Tailscale setup guide](../tailscale-setup.md), then run the workflow again |
 | No errors, and the router is online | Its route may not be approved. On the Machines page, open the router, choose **Edit route settings** and approve the VPC range |
 
 Still stuck? Ask Ibrahim Ali, who runs the Tailscale account, about anything in Tailscale. For AWS or Terraform, ask anyone in [CODEOWNERS](../../.github/CODEOWNERS).

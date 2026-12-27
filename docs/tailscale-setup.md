@@ -1,4 +1,4 @@
-## Tailscale setup (outside Terraform)
+# Tailscale setup
 
 These live in the Tailscale admin console, not in this repo.
 

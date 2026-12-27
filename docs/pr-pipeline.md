@@ -120,7 +120,26 @@ Run these before pushing to see the same results:
     bash scripts/validate.sh
     tflint --init && tflint --recursive --config="$PWD/.tflint.hcl" --minimum-failure-severity=notice
 
-`pre-commit` runs the same checks on every commit (see the README).
+`pre-commit` runs these checks on every commit. Set it up once:
+
+    brew install pre-commit tflint trivy actionlint
+    pre-commit install
+    pre-commit run --all-files
+
+If a check fixes a file, add it and commit again.
+
+| Check | What it does |
+|---|---|
+| trailing-whitespace | Removes spaces at the end of lines |
+| end-of-file-fixer | Makes every file end with a new line |
+| check-merge-conflict | Blocks files with merge conflict markers |
+| no-commit-to-branch | Blocks commits straight to main |
+| terraform_fmt | Formats Terraform files |
+| terraform_validate | Checks the Terraform is valid |
+| terraform_tflint | Finds Terraform mistakes, using `.tflint.hcl` |
+| terraform_trivy | Security scan of the Terraform (HIGH and CRITICAL) |
+| actionlint | Checks workflow files for errors |
+| gitleaks | Blocks secrets like AWS keys and tokens |
 
 ## When a run fails
 

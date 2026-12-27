@@ -14,7 +14,8 @@ Each module in `terraform/modules/<name>/` uses the same files. `main.tf`, `vari
 | `outputs.tf` | Outputs. Every output has `description` |
 | `locals.tf` | All `locals` blocks |
 | `data.tf` | All `data` sources |
-| `README.md` | One paragraph on what the module makes, and an example call. Write one for every new module; some older modules do not have one yet |
+
+Modules do not have their own README. Anything that is not clear from the code goes in [module notes](module-notes.md).
 
 ## Repeating resources: `for_each`, not `count`
 

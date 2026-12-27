@@ -1,8 +1,12 @@
 serviceAccount:
-  name: fluent-bit # must match the Pod Identity association
+  name: fluent-bit
 
-# One log group per namespace, e.g. /linkly/<env>/namespaces/link-preview-<env> (ADR-0008, 30-day retention).
+# Fluent Bit must run on every node. Without this it stays Pending on a full node and the update times out.
+priorityClassName: system-node-critical
+
+# One log group per namespace, e.g. /linkly/<env>/namespaces/link-preview-<env> (ADR-0008).
 # Terraform creates and tags the service ones (services.tf). Fluent Bit creates any that are missing.
+# Keep log_retention_days the same as service_log_retention_days in terraform.tfvars.
 config:
   outputs: |
     [OUTPUT]
@@ -14,4 +18,4 @@ config:
         log_stream_template $kubernetes['pod_name'].$kubernetes['container_name']
         log_stream_prefix   fallback-
         auto_create_group   On
-        log_retention_days  30
+        log_retention_days  7

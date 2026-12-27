@@ -31,7 +31,12 @@ locals {
     "argocd",
     "demo-svc",
     "grafana",
-    "other-svc"
+    "other-svc",
+    "postgres",
+    "rdsadmin",
+    "shared",
+    "template0",
+    "template1"
   ])
 
   # Configuration validation
@@ -151,12 +156,21 @@ locals {
     if contains(try(keys(config.resources), []), "dynamodb")
   }
 
+  # These had their own server before the shared one existed
+  own_server_services = ["custer", "pixel-wall", "promo-test"]
+
   postgres_services = {
     for name, config in local.services :
     name => {
       size = try(config.resources.postgres.size, "small")
     }
-    if contains(try(keys(config.resources), []), "postgres")
+    if contains(try(keys(config.resources), []), "postgres") && contains(local.own_server_services, name)
+  }
+
+  shared_postgres_services = {
+    for name, config in local.services :
+    name => config
+    if contains(try(keys(config.resources), []), "postgres") && !contains(local.own_server_services, name)
   }
 
   identity_services = {
@@ -243,14 +257,19 @@ locals {
     }
   }
 
+  postgres_secret_arns = merge(
+    { for name, database in module.postgres : name => database.secret_arn },
+    { for name, database in module.shared_database : name => database.secret_arn }
+  )
+
   postgres_policies = {
-    for name, database in module.postgres :
+    for name, secret_arn in local.postgres_secret_arns :
     name => {
       postgres = [
         {
           Effect   = "Allow"
           Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-          Resource = [database.secret_arn]
+          Resource = [secret_arn]
         }
       ]
     }

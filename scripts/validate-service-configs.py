@@ -24,6 +24,11 @@ RESERVED_NAMES = {
     "demo-svc",
     "grafana",
     "other-svc",
+    "postgres",
+    "rdsadmin",
+    "shared",
+    "template0",
+    "template1",
 }
 
 REQUIRED_FIELDS = {

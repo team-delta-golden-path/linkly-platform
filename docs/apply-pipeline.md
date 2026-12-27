@@ -4,10 +4,10 @@ Five workflows apply Terraform. Nobody runs `terraform apply` for dev or prod fr
 
 | Workflow | When it runs | What it applies |
 | --- | --- | --- |
-| Terraform apply (dev) | Every push to `main`, or by hand | `terraform/environments/dev` |
-| Terraform apply (repositories) | Every push to `main`, or by hand | `terraform/repositories` |
+| Terraform apply (dev) | Dev environment, dev service JSON, catalogue or shared module changes on `main`, or by hand | `terraform/environments/dev` |
+| Terraform apply (repositories) | Dev service JSON, repository root, GitHub repository module or ECR push role changes on `main`, or by hand | `terraform/repositories` |
 | Terraform apply (prod) | By hand only, once dev has been checked | `terraform/environments/prod` |
-| Promote services (prod) | After a successful dev apply, only when an approved promotion is waiting, or by hand to retry | The prod resources for the promoted services |
+| Promote services (prod) | Prod service JSON changes on `main`, or by hand to retry | The prod resources for the promoted services |
 | Recover Tailscale router | By hand only, when a router is lost | Only the router, in dev or prod |
 
 The files are `.github/workflows/terraform-apply-dev.yml`, `terraform-apply-repositories.yml`, `terraform-apply-prod.yml`, `promote-service-prod.yml`, `recover-tailscale-router.yml`, `scripts/apply.sh` and `scripts/post-apply-comment.js`.
@@ -25,13 +25,13 @@ The PR checks are not run again after the merge. The ruleset on `main` already n
 
 ## Promotions apply to prod on their own
 
-A promotion is a PR that changes `terraform/services/prod/`, for a new service or a new version of a live one. After it merges with 2 approvals and the dev apply succeeds, **Promote services (prod)** plans prod. It only creates queues, buckets, DynamoDB tables, Postgres databases, service permissions and log groups. If anything else would change, it stops, and a platform engineer runs **Terraform apply (prod)** first. It then puts the approved image into prod in `linkly-gitops`.
+A promotion is a PR that changes `terraform/services/prod/`, for a new service or a new version of a live one. The merge starts **Promote services (prod)** directly. It checks for two approvals, a dev deployment and a successful dev run covering the current dev inputs before planning prod. If dev is still running or a combined change reaches promotion first, rerun promotion after dev succeeds. It only creates queues, buckets, DynamoDB tables, Postgres databases, service permissions and log groups. If anything else would change, it stops, and a platform engineer runs **Terraform apply (prod)** first. It then puts the approved image into prod in `linkly-gitops`.
 
 ## The steps in each workflow
 
 | Step | What it does |
 | --- | --- |
-| Check this is the latest commit | Stops if a newer commit has landed on `main` |
+| Check for newer inputs on main | Skips a run if its environment inputs have changed on `main` |
 | Check dev has this code (prod only) | Stops unless dev has been applied with this code. See below |
 | Log in to AWS | Uses the `github-actions-pipeline` role through OIDC, with no stored keys |
 | Prepare orchestration records (dev only) | Records the progress of the service requests this run affects |
@@ -45,24 +45,24 @@ A last job posts one comment on the merged PR with the result and a log link.
 
 Each environment has its own code and its own state, so each one applies only what is different in its own folder.
 
-Example: dev and prod each already have an S3 bucket. A PR adds security groups to prod only. After the merge, dev finds no changes and applies nothing. After you start the prod workflow, it plans the security groups, applies them, and the comment shows "applied".
+Example: dev and prod each already have an S3 bucket. A PR adds security groups to prod only. That merge does not start dev. After you start the prod workflow, it plans the security groups, applies them, and the comment shows "applied".
 
 After a prod apply, **Refresh database settings (prod)** copies each database's current address and secret ARN into `linkly-gitops`. A rebuilt database gets a new secret, so without this the service keeps asking for the old one. It commits only if something changed.
 
 ## Why each safeguard is there
 
-### Prod only gets code that dev has had
+### Prod checks the latest dev run
 
-Starting the prod workflow applies whatever `main` is at that moment. Without a check, a second PR could merge while you are looking at dev, and prod would get both changes when only the first was ever checked.
+Prod has its own configuration. Shared modules and the catalogue must pass through dev before prod uses them.
 
 The "Check dev has this code" step stops that. It finds the latest run of **Terraform apply (dev)** and checks two things:
 
 - That run finished and succeeded. If dev failed, was cancelled, is still running, or has never run, prod stops.
-- No Terraform code (anything under `terraform/` apart from bootstrap) has changed between the commit that dev was applied from and the commit prod is running for. If it has, dev has not had it yet and prod stops.
+- The dev environment, dev service JSON, catalogue and shared modules still match that run. The GitHub repository module belongs to the separate repository workflow.
 
-A merge that only changes docs does not block prod. The check looks at Terraform files, not at every commit.
+Documentation, repository setup and prod-only changes do not require another dev run.
 
-When the check passes, the run summary says which commit dev was applied from, and the PR comment goes on that commit's PR.
+The summary identifies the dev commit. Automatic promotions report on the promotion PR. Manual prod applies report on the dev commit’s PR.
 
 ### Both workflows only run from `main`
 
@@ -88,7 +88,7 @@ Example:
 2. Tuesday: a PR "make the queue large" merges and applies. AWS now has a large queue.
 3. Wednesday: someone clicks "Re-run" on Monday's run. That run still has Monday's code, so it would make the queue small again and undo Tuesday's change.
 
-To stop this, the first step of each job asks GitHub for the latest commit on `main` and compares it with the commit the run is for. If they differ, nothing is applied and the run says why.
+Each apply compares its inputs against the latest commit on `main`. A newer change to those inputs supersedes the queued run. A docs merge leaves the run in place.
 
 The question is asked inside the job, not in a separate job. "Re-run failed jobs" only re-runs the jobs that failed and reuses the old result of the ones that passed. A separate check job would keep its Monday answer ("latest") and be skipped on Wednesday. Asking inside the job means it is asked again every time.
 
@@ -96,7 +96,7 @@ The question is asked inside the job, not in a separate job. "Re-run failed jobs
 
 Each run plans its environment from the code on `main` and applies the difference. If nothing changed, the plan is empty and nothing is applied. If something is missing in AWS that `main` describes, the plan creates it.
 
-This means a merge rebuilds dev if it has been torn down. If dev was destroyed with the "Terraform destroy (dev)" workflow, the next push to `main`, even one that only changes docs, plans everything for dev again, including EKS and NAT gateways, and applies it. There is no check that stops this. A merge only reaches prod through an approved promotion, which stops if anything else would change. After "Terraform destroy (prod)", prod stays down until someone runs **Terraform apply (prod)** again.
+After dev teardown, the next dev input change can rebuild dev, including EKS and NAT gateways. A docs merge or a prod promotion alone leaves dev down. To rebuild either environment on demand, run its apply workflow manually.
 
 ### The job stops after 50 minutes
 
@@ -128,7 +128,7 @@ AWS may be partly changed. Terraform keeps what it created, and there is no auto
 | Apply failed with another error | Read the error in the run summary and fix it with a new reviewed PR |
 | "Error acquiring the state lock" | See the next section |
 
-A re-run is safe on an old run. If a newer commit has landed on `main`, it skips itself.
+An old run skips itself if its environment inputs have changed on `main`.
 
 If dev fails, prod is blocked until dev has been applied successfully with the same code, so the fix goes through dev first.
 
@@ -174,10 +174,10 @@ The dev comment ends with a reminder to check dev and then run prod. A run for a
 
 ## How services reach dev
 
-**Deploy services (dev)** runs after each dev apply, after repository setup, and whenever a service pushes an image to ECR. For each service in `terraform/services/dev` it does one of these:
+**Deploy services (dev)** scans all dev services after a successful dev apply or manual dispatch. An image event checks only its service.
 
 - **New service:** deploys its first image.
-- **Newer image in ECR:** checks the signature and SBOM, then deploys it. An image that fails the checks never ships, and the running version stays up. An image pushed less than 15 minutes ago may still be waiting for its signature, so that run only warns, and the run started by the signature deploys it. Settings a team added to the values file by hand are kept.
+- **Newer image in ECR:** verifies the signature and SBOM before deploying. The image event retries while signing completes. If verification fails, the existing version keeps running.
 - **Last deploy failed or stopped half way:** tries again. To retry by hand, run **Deploy services (dev)** from the Actions tab.
 
 One broken service does not stop the others. The run still goes red at the end and names the service.

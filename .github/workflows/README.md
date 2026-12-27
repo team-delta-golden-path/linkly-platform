@@ -5,7 +5,7 @@ The pipelines that update, deploy to and look after the Linkly platform. They ma
 ## How it works
 
 1. A pull request runs the checks and posts a plan for dev, prod and repositories.
-2. A merge to `main` updates dev and the service repositories.
+2. Merging a dev service request updates dev and its repository.
 3. New service images are checked and deployed to dev.
 4. An approved promotion puts the same image into prod.
 
@@ -16,8 +16,8 @@ The pipelines that update, deploy to and look after the Linkly platform. They ma
 | Workflow | Starts when | What it does |
 | --- | --- | --- |
 | `terraform-pr.yml` | A pull request is opened or updated | Checks the code, scans it and posts the plans |
-| `terraform-apply-dev.yml` | A merge to `main`, or by hand | Updates dev |
-| `terraform-apply-repositories.yml` | A merge to `main`, or by hand | Creates and sets up service repositories |
+| `terraform-apply-dev.yml` | Dev, catalogue or shared module changes on `main`, or by hand | Updates dev |
+| `terraform-apply-repositories.yml` | Dev service files, repository code or ECR push role changes on `main`, or by hand | Creates and sets up service repositories |
 | `terraform-apply-prod.yml` | By hand | Updates prod with code already applied to dev |
 
 **Deploy services**
@@ -25,7 +25,7 @@ The pipelines that update, deploy to and look after the Linkly platform. They ma
 | Workflow | Starts when | What it does |
 | --- | --- | --- |
 | `deploy-services.yml` | One service on an image push, all services after dev apply or a manual run | Verifies images and deploys them to dev |
-| `promote-service-prod.yml` | After dev updates, when an approved promotion is waiting | Creates the service's prod resources and deploys its image |
+| `promote-service-prod.yml` | Prod service JSON changes on `main`, or by hand | Creates the service's prod resources and deploys its image |
 
 **Look after the platform**
 
@@ -45,7 +45,7 @@ Open **Actions**, choose the workflow, select **Run workflow** and keep the bran
 
 - **Reviewed plans.** Each apply uses the exact plan saved in the same run.
 - **One change at a time.** Applies, deployments and removals for dev and prod wait in one queue.
-- **Dev comes first.** Prod only accepts Terraform code that has already been applied to dev.
+- **Dev comes first.** Prod checks that the latest successful dev run covers the current dev and shared inputs.
 - **Read-only pull requests.** Plans use a separate AWS role that cannot change infrastructure.
 - **Safe retries.** Temporary errors are retried while planning, and an older run cannot overwrite newer code.
 

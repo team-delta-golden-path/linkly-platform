@@ -3,6 +3,12 @@ name: Terraform apply (repositories)
 on:
   push:
     branches: [main]
+    paths:
+      - 'terraform/repositories/**'
+      - 'terraform/services/dev/*.json'
+      - 'terraform/modules/github-repo/**'
+      - 'terraform/bootstrap/modules/ecr-push-role/**'
+      - '!terraform/**/*.md'
   workflow_dispatch:
 
 concurrency:
@@ -30,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check this is the latest commit
+      - name: Check for newer inputs on main
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}

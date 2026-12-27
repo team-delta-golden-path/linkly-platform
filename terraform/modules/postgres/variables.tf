@@ -45,7 +45,7 @@ variable "deletion_protection_enabled" {
 }
 
 variable "final_snapshot_enabled" {
-  description = "Take a final snapshot before the database is deleted. True in prod, false in dev."
+  description = "Take a final snapshot before the database is deleted. Off in dev and prod because we destroy both often to save cost. Turn it on for a long-lived prod."
   type        = bool
 }
 

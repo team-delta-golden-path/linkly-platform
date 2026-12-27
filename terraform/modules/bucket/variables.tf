@@ -25,7 +25,7 @@ variable "type" {
 }
 
 variable "force_destroy" {
-  description = "Delete the bucket even if it still has files in it. True in dev so teardown works, false in prod."
+  description = "Delete the bucket even if it still has files in it. True in dev and prod because we destroy both often to save cost. Set it to false for a long-lived prod."
   type        = bool
 }
 

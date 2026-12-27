@@ -110,6 +110,13 @@ jobs:
           shopt -s nullglob
 
           for config in terraform/services/dev/*.json; do
+            # A service that is already set up does not need its source code again
+            status=$(python3 scripts/orchestration.py get --config "$config" 2> /dev/null | jq -r ".repository_status")
+
+            if [ "$status" = "ready" ]; then
+              continue
+            fi
+
             expected_commit=$(bash scripts/initialise-repository.sh "$config" "$TEMPLATE_COMMIT")
 
             service=$(jq -er '.service' "$config")

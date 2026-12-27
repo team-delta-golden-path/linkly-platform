@@ -81,3 +81,35 @@ module "service_logs" {
 
   depends_on = [terraform_data.service_validation]
 }
+
+module "shared_postgres" {
+  source = "../../modules/postgres"
+
+  service                     = "shared"
+  environment                 = var.environment
+  size                        = "large"
+  multi_az                    = true
+  vpc_id                      = module.vpc.vpc_id
+  private_subnet_ids          = module.vpc.private_subnet_ids
+  allowed_security_group_id   = module.vpc.eks_nodes_security_group_id
+  deletion_protection_enabled = false
+  final_snapshot_enabled      = false
+  alarm_topic_arn             = var.database_alerts_topic_arn
+
+  tags = {
+    Team       = "platform"
+    Service    = "shared-postgres"
+    CostCentre = "platform"
+  }
+}
+
+module "shared_database" {
+  source   = "../../modules/shared-database"
+  for_each = local.shared_postgres_services
+
+  service     = each.key
+  environment = var.environment
+  tags        = local.service_tags[each.key]
+
+  depends_on = [terraform_data.service_validation]
+}

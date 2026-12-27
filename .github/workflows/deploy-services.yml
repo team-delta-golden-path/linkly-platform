@@ -71,6 +71,13 @@ jobs:
           git -C gitops-repository config user.name "linkly-gitops-writer[bot]"
           git -C gitops-repository config user.email "linkly-gitops-writer[bot]@users.noreply.github.com"
 
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+
       - name: Discover images and deploy ready services
         id: deploy
         run: bash scripts/deploy-ready-services.sh "$GITHUB_WORKSPACE/gitops-repository"
@@ -93,14 +100,6 @@ jobs:
           done
 
           echo "required=$required" >> "$GITHUB_OUTPUT"
-
-      - name: Join the tailnet
-        if: steps.verification.outputs.required == 'true'
-        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TS_AUDIENCE }}
-          tags: tag:ci
 
       - name: Configure Kubernetes access
         if: steps.verification.outputs.required == 'true'
@@ -134,6 +133,12 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.reporting.outputs.token }}
         run: bash scripts/report-services.sh
+
+      - name: Delete databases of removed services
+        run: bash scripts/clean-shared-databases.sh dev
+
+      - name: Show the shared database cost split
+        run: python3 scripts/shared-database-costs.py dev >> "$GITHUB_STEP_SUMMARY"
 
       # Last, so the other services are still deployed, verified and reported.
       - name: Fail if a service was not deployed

@@ -96,7 +96,7 @@ jobs:
     needs: [apply-prod]
     if: needs.apply-prod.outputs.latest == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -129,12 +129,25 @@ jobs:
           role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
           aws-region: eu-west-2
 
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+
       - name: Refresh database settings
         run: |
           git -C gitops config user.name "linkly-gitops-writer[bot]"
           git -C gitops config user.email "linkly-gitops-writer[bot]@users.noreply.github.com"
           bash scripts/refresh-db-settings.sh gitops
       # commits only if a setting changed, then Argo CD restarts the service with it
+
+      - name: Delete databases of removed services
+        run: bash scripts/clean-shared-databases.sh prod
+
+      - name: Show the shared database cost split
+        run: python3 scripts/shared-database-costs.py prod >> "$GITHUB_STEP_SUMMARY"
 
   summary:
     name: Terraform apply summary

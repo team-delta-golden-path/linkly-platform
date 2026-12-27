@@ -58,6 +58,7 @@ resource "aws_db_instance" "this" {
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = [aws_security_group.this.id]
   publicly_accessible    = false
+  multi_az               = var.multi_az
 
   backup_retention_period    = 7
   auto_minor_version_upgrade = true

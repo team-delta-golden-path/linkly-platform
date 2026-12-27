@@ -58,3 +58,9 @@ variable "alarm_topic_arn" {
   description = "SNS topic the database alarms are sent to."
   type        = string
 }
+
+variable "multi_az" {
+  description = "Keep a standby copy in another availability zone. AWS switches to it if the main one fails."
+  type        = bool
+  default     = false
+}

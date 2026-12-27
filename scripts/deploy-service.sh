@@ -61,10 +61,7 @@ bash scripts/verify-image.sh "$service" "$digest" "$source_commit"
 settings='{}'
 
 if jq -e '.resources.postgres' "$config" > /dev/null; then
-  settings=$(aws rds describe-db-instances \
-    --db-instance-identifier "$service-$environment" \
-    --query 'DBInstances[0].{DB_HOST: Endpoint.Address, DB_SECRET_ARN: MasterUserSecret.SecretArn}' \
-    --output json)
+  settings=$(bash scripts/shared-database.sh "$service" "$environment")
 
   jq -e '.DB_HOST and .DB_SECRET_ARN' <<< "$settings" > /dev/null
 fi

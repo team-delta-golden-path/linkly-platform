@@ -3,6 +3,13 @@ name: Terraform apply (dev)
 on:
   push:
     branches: [main]
+    paths:
+      - 'terraform/environments/dev/**'
+      - 'terraform/services/dev/*.json'
+      - 'terraform/catalogue/**'
+      - 'terraform/modules/**'
+      - '!terraform/modules/github-repo/**'
+      - '!terraform/**/*.md'
   workflow_dispatch:
 
 concurrency:
@@ -16,7 +23,7 @@ env:
   TF_VERSION: "^1.10.0"
 
 jobs:
-  # Runs on every push to main. Applies dev only. Prod is applied by hand with "Terraform apply (prod)", except approved promotions.
+  # Applies dev when its inputs change. Prod is applied by hand with "Terraform apply (prod)", except approved promotions.
   apply-dev:
     name: Apply (dev)
     # runs only on main, so a manual run from any other branch shows as skipped
@@ -32,12 +39,12 @@ jobs:
           persist-credentials: false
       # downloads this repo's code onto the machine
 
-      - name: Check this is the latest commit
+      - name: Check for newer inputs on main
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/apply.sh latest dev
-      # skips the later steps if a newer commit has landed on main, so an old re-run cannot undo newer changes
+      # Unrelated merges do not supersede a queued apply.
 
       - name: Log in to AWS
         if: steps.latest.outputs.latest == 'true'

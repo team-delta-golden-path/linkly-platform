@@ -2,9 +2,9 @@
 # Usage: apply.sh latest|dev-first|init|plan|apply ENVIRONMENT (dev or prod)
 # TEAMDELTA-40. Runs one stage of the apply. Unlike plan.sh this FAILS LOUDLY: a real exit code on error,
 # and the Terraform error is copied into the job summary so nobody has to scroll the log.
-#   latest - is this run for the newest commit on main? Writes latest=true|false. Asked at the start of every job
+#   latest - do the inputs for this run still match main? Writes latest=true|false. Asked at the start of every job
 #            attempt, so a re-run of an old run cannot apply old code over newer changes
-#   dev-first - prod only. Stops unless the latest dev apply succeeded and no Terraform code has changed since it.
+#   dev-first - prod only. Stops unless the latest dev apply succeeded and dev and shared inputs still match.
 #            Writes dev_sha=<the commit dev was applied from>
 #   init  - terraform init, retried only for temporary errors
 #   plan  - saves the plan to a file and writes changes=true|false to GITHUB_OUTPUT. Anything after ENVIRONMENT is
@@ -58,6 +58,27 @@ fail() {
   exit 1
 }
 
+# Compare the actual trees, including deletions and renames. Checkout is shallow
+# and does not persist credentials. Fetch only the other commit when needed.
+# Keep these paths aligned with the push filters in terraform-apply-*.yml.
+dev_inputs=(terraform/environments/dev ':(glob)terraform/services/dev/*.json'
+  terraform/catalogue terraform/modules ':(exclude)terraform/modules/github-repo')
+repo_inputs=(terraform/repositories ':(glob)terraform/services/dev/*.json'
+  terraform/modules/github-repo terraform/bootstrap/modules/ecr-push-role)
+prod_inputs=(terraform/environments/prod ':(glob)terraform/services/prod/*.json'
+  terraform/catalogue terraform/modules ':(exclude)terraform/modules/github-repo')
+
+changed_inputs() {
+  local other="$1"
+  shift
+  [[ "$other" =~ ^[0-9a-f]{40}$ && "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || return 1
+  if ! git cat-file -e "$other^{commit}" 2>/dev/null; then
+    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+      fetch --no-tags --depth=1 origin "$other" || return 1
+  fi
+  git diff --no-renames --name-only "$other" "$GITHUB_SHA" -- "$@" ':(exclude,glob)terraform/**/*.md'
+}
+
 case "$stage" in
   latest)
     if [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
@@ -68,15 +89,24 @@ case "$stage" in
       echo "::error::Could not read the latest commit on main."
       exit 1
     }
-    if [ "$tip" = "${GITHUB_SHA:-}" ]; then
+    case "$env" in
+      dev) inputs=("${dev_inputs[@]}") ;;
+      repositories) inputs=("${repo_inputs[@]}") ;;
+      prod) inputs=("${prod_inputs[@]}") ;;
+    esac
+    changed=$(changed_inputs "$tip" "${inputs[@]}") || {
+      echo "::error::Could not compare $env inputs with main."
+      exit 1
+    }
+    if [ -z "$changed" ]; then
       echo "latest=true" >> "$output"
     else
       echo "latest=false" >> "$output"
-      echo "::notice::Not applying $env. ${GITHUB_SHA:-unknown} is not the latest commit on main ($tip), so a newer run covers it."
+      echo "::notice::Not applying $env. Inputs have changed on main ($tip). Run from the latest main if needed."
       {
         echo "### Skipped ($env)"
         echo
-        echo "This run is for an older commit than the latest on main, so nothing was applied. A newer run covers it."
+        echo "Inputs for $env have changed on main. Nothing was applied."
       } >> "$summary"
     fi
     ;;
@@ -111,14 +141,11 @@ case "$stage" in
     [ "$dev_status" = "completed" ] || block "The latest dev apply is still running ($dev_url)." "Wait for it to finish, check dev, then run this again."
     [ "$dev_conclusion" = "success" ] || block "The latest dev apply did not succeed (it ended as $dev_conclusion, $dev_url)." "Fix dev first. Prod only gets code that dev has had."
 
-    # Any Terraform code that changed after the commit dev was applied from has not been through dev yet.
-    compare=$(mktemp)
-    gh api --paginate "repos/$repo/compare/$dev_sha...${GITHUB_SHA:-}?per_page=100" --jq '.files[].filename' > "$compare" || {
-      echo "::error::Could not compare $dev_sha with ${GITHUB_SHA:-unknown}."
+    changed=$(changed_inputs "$dev_sha" "${dev_inputs[@]}") || {
+      echo "::error::Could not compare dev inputs with the successful dev run."
       exit 1
     }
-    changed=$(grep -E '^terraform/' "$compare" | grep -v -E '^terraform/bootstrap/' | head -n 5)
-    [ -z "$changed" ] || block "Terraform code has changed since dev was last applied (from ${dev_sha:0:7}). For example: $(echo "$changed" | head -n 1)" "Wait for the dev apply of the latest merge, check dev, then run this again."
+    [ -z "$changed" ] || block "Dev inputs changed since ${dev_sha:0:7}, including ${changed%%$'\n'*}." "Apply the latest dev changes before promoting."
 
     echo "dev_sha=$dev_sha" >> "$output"
     {

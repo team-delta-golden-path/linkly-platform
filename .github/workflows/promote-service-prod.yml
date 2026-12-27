@@ -5,11 +5,10 @@ name: Promote services (prod)
 on:
   # Run by hand to retry a promotion that failed.
   workflow_dispatch:
-  # Runs after each dev apply, and does nothing unless an approved promotion is waiting.
-  workflow_run:
-    workflows: [Terraform apply (dev)]
-    types: [completed]
+  push:
     branches: [main]
+    paths:
+      - 'terraform/services/prod/*.json'
 
 concurrency:
   group: terraform-apply
@@ -25,7 +24,7 @@ jobs:
   # Finds services whose approved image (in their prod file here) is not in prod yet, and checks their PR had 2 approvals.
   pending:
     name: Find approved promotions
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -150,7 +149,6 @@ jobs:
       id-token: write
       actions: read
     outputs:
-      dev_sha: ${{ steps.devfirst.outputs.dev_sha }}
       latest: ${{ steps.latest.outputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -158,12 +156,12 @@ jobs:
           persist-credentials: false
       # downloads this repo's code onto the machine
 
-      - name: Check this is the latest commit
+      - name: Check for newer inputs on main
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/apply.sh latest prod
-      # skips the later steps if a newer commit has landed on main, so an old re-run cannot undo newer changes
+      # Unrelated merges do not supersede a queued apply.
 
       - name: Check dev has this code
         id: devfirst
@@ -171,7 +169,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/apply.sh dev-first prod
-      # stops unless the latest dev apply succeeded and no Terraform code has changed since it
+      # stops unless the latest dev apply succeeded and dev and shared inputs still match
 
       - name: Log in to AWS
         if: steps.latest.outputs.latest == 'true'
@@ -403,7 +401,6 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           APPLY_ENV: prod
-          APPLY_SHA: ${{ needs.apply-prod.outputs.dev_sha }}
         with:
           script: await require('./scripts/post-apply-comment.js')({ github, context, core })
-      # posts the prod result on the PR whose code dev has just verified
+      # Report on the promotion commit, not the previous dev PR.

@@ -57,6 +57,9 @@ applicationsets:
             selfHeal: true
           syncOptions:
             - CreateNamespace=true
+            # Keep the old workload until its replacement is healthy.
+            - PruneLast=true
           managedNamespaceMetadata:
             labels:
               linkly.io/workload: service
+

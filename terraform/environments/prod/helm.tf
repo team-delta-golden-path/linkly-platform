@@ -182,8 +182,19 @@ resource "helm_release" "argocd" {
   depends_on = [helm_release.node_pool, helm_release.gateway_api_crds, helm_release.secret_store]
 }
 
+resource "helm_release" "argo_rollouts" {
+  name             = "argo-rollouts"
+  repository       = "https://argoproj.github.io/argo-helm"
+  chart            = "argo-rollouts"
+  version          = "2.44.2"
+  namespace        = "argo-rollouts"
+  create_namespace = true
+
 # Install 2: the services fence. It must come after Argo CD, because Helm
 # cannot create an AppProject in the same install as the CRDs that define it.
+  depends_on = [helm_release.node_pool]
+}
+
 resource "helm_release" "argocd_apps" {
   name       = "argocd-apps"
   repository = "https://argoproj.github.io/argo-helm"
@@ -193,5 +204,6 @@ resource "helm_release" "argocd_apps" {
 
   values = [file("${path.module}/values/argocd-apps.yaml")]
 
-  depends_on = [helm_release.argocd]
+  depends_on = [helm_release.argocd, helm_release.argo_rollouts]
 }
+

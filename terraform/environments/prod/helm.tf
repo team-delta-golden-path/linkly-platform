@@ -190,11 +190,11 @@ resource "helm_release" "argo_rollouts" {
   namespace        = "argo-rollouts"
   create_namespace = true
 
-# Install 2: the services fence. It must come after Argo CD, because Helm
-# cannot create an AppProject in the same install as the CRDs that define it.
   depends_on = [helm_release.node_pool]
 }
 
+# Install 2: the services fence. It must come after Argo CD, because Helm
+# cannot create an AppProject in the same install as the CRDs that define it.
 resource "helm_release" "argocd_apps" {
   name       = "argocd-apps"
   repository = "https://argoproj.github.io/argo-helm"

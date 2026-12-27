@@ -23,9 +23,19 @@ verification_args=(
   --certificate-github-workflow-sha "$source_commit"
 )
 
-cosign verify "${verification_args[@]}" "$image"
-
-cosign verify-attestation \
-  "${verification_args[@]}" \
-  --type spdxjson \
-  "$image"
+# ECR publishes the application before CI finishes signing and attesting it.
+# Only the targeted run waits. A full sweep must not block on each pending build.
+delays=(0)
+if [[ ${GITHUB_EVENT_NAME:-} == repository_dispatch ]]; then
+  delays+=(5 10 20 40 60 60)
+fi
+for delay in "${delays[@]}"; do
+  sleep "$delay"
+  if cosign verify "${verification_args[@]}" "$image" &&
+    cosign verify-attestation "${verification_args[@]}" \
+      --type spdxjson "$image"; then
+    exit 0
+  fi
+done
+echo "Image signature or SBOM verification failed for $service" >&2
+exit 1

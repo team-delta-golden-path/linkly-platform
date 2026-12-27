@@ -2,7 +2,7 @@
 
 set -Eeuo pipefail
 
-shopt -s nullglob
+source scripts/dev-configs.sh
 
 repository="team-delta-golden-path/linkly-golden-path"
 marker="<!-- linkly-deployment-status:dev -->"
@@ -20,7 +20,7 @@ dashboard_help() {
   echo "[Open the dashboard](https://$host/d/$1-$2) and sign in with GitHub."
 }
 
-for config in terraform/services/dev/*.json; do
+for config in "${configs[@]}"; do
   service=$(jq -er '.service' "$config")
   issue=$(jq -er '.request.issue' "$config")
   environment=$(jq -er '.environment' "$config")

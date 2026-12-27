@@ -22,7 +22,7 @@ It is applied by hand because the pipelines cannot create the role they need to 
 | `route53` | The DNS zone for every service address |
 | `acm` | The public HTTPS certificates |
 | `dynamodb` | The table that tracks each service request |
-| `platform-dispatcher` | The function that starts a deployment when a new image arrives |
+| `platform-dispatcher` | Starts a deployment for commit-tagged images and ignores signature and SBOM pushes |
 | `budget-alerts` | The monthly budget and its Slack alerts |
 | `database-alerts` | The route from database alarms to Slack |
 
@@ -33,10 +33,13 @@ You need Terraform 1.10 or later, AWS CLI v2 and an account in the `LinklyPlatfo
 ```bash
 aws login --profile <profile-name>
 export AWS_PROFILE=<profile-name>
+bash scripts/package-dispatcher.sh
 terraform -chdir=terraform/bootstrap init
 terraform -chdir=terraform/bootstrap plan
 terraform -chdir=terraform/bootstrap apply
 ```
+
+After changing the dispatcher, check that the plan updates the Lambda code. Until bootstrap is applied, the old dispatcher still sends events for signatures and attestations.
 
 Record each change in the [change log](../../docs/infra-changelog.md).
 

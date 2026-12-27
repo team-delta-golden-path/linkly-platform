@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-shopt -s nullglob
+source scripts/dev-configs.sh
 
 failed=0
 
-for config in terraform/services/dev/*.json; do
+for config in "${configs[@]}"; do
   record=$(python3 scripts/orchestration.py get --config "$config")
 
   if [[ $(jq -r '.infrastructure_status' <<< "$record") != "ready" ||

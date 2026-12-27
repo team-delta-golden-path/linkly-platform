@@ -24,7 +24,7 @@ The pipelines that update, deploy to and look after the Linkly platform. They ma
 
 | Workflow | Starts when | What it does |
 | --- | --- | --- |
-| `deploy-services.yml` | A new image arrives, or after dev or repositories update | Verifies images and deploys them to dev |
+| `deploy-services.yml` | One service on an image push, all services after dev apply or a manual run | Verifies images and deploys them to dev |
 | `promote-service-prod.yml` | After dev updates, when an approved promotion is waiting | Creates the service's prod resources and deploys its image |
 
 **Look after the platform**

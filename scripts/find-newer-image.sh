@@ -44,12 +44,13 @@ if [[ "$digest" == "$(jq -r '.image_digest' <<< "$record")" ]]; then
   exit 0
 fi
 
-# The build signs the image just after pushing it, and each signature pushed starts another run.
+# A full sweep may see the image while its targeted run is still queued.
 if ! bash scripts/verify-image.sh "$service" "$digest" "$commit"; then
+  [[ ${GITHUB_EVENT_NAME:-} != repository_dispatch ]] || exit 1
   pushed=$(date -d "$(jq -er '.pushed' <<< "$newest")" +%s)
 
   if (( $(date +%s) - pushed < 900 )); then
-    echo "::warning::$service has a new image that is not fully signed yet. The run started by its signature will deploy it."
+    echo "::warning::$service has a new image that is not fully signed yet. The image-ready run will retry verification."
     exit 0
   fi
 

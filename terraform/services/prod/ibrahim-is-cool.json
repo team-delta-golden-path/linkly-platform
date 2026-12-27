@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "service": "ibrahim-is-cool",
+  "team": "links",
+  "costCentre": "links",
+  "environment": "prod",
+  "request": {
+    "issue": 65,
+    "requester": "Rtaibzadah"
+  },
+  "source": {
+    "type": "repository",
+    "repository": "team-delta-golden-path/pixel-app",
+    "commit": "6561ed84a9ae6ff08073d6f88f6fe618fce547c1"
+  },
+  "resources": {
+    "queue": {
+      "type": "standard"
+    },
+    "bucket": {
+      "type": "versioned"
+    },
+    "dynamodb": {
+      "size": "small"
+    },
+    "postgres": {
+      "size": "medium"
+    }
+  },
+  "image": {
+    "digest": "sha256:f4137e7af7f70380841052e3a5bb90746055403e37e759085d5535002dea1506"
+  }
+}

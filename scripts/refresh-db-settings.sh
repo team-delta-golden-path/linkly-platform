@@ -20,10 +20,7 @@ for config in terraform/services/prod/*.json; do
     continue
   fi
 
-  settings=$(aws rds describe-db-instances \
-    --db-instance-identifier "$service-prod" \
-    --query 'DBInstances[0].{DB_HOST: Endpoint.Address, DB_SECRET_ARN: MasterUserSecret.SecretArn}' \
-    --output json)
+  settings=$(bash scripts/shared-database.sh "$service" prod)
 
   if ! jq -e '.DB_HOST and .DB_SECRET_ARN' <<< "$settings" > /dev/null; then
     echo "::error::$service-prod has no address or secret yet"

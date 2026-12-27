@@ -165,13 +165,13 @@ locals {
     name => {
       size = try(config.resources.postgres.size, "small")
     }
-    if contains(try(keys(config.resources), []), "postgres") && (contains(local.own_server_services, name) || try(config.resources.postgres.size, "small") != "small")
+    if contains(try(keys(config.resources), []), "postgres") && contains(local.own_server_services, name)
   }
 
   shared_postgres_services = {
     for name, config in local.services :
     name => config
-    if contains(try(keys(config.resources), []), "postgres") && !contains(local.own_server_services, name) && try(config.resources.postgres.size, "small") == "small"
+    if contains(try(keys(config.resources), []), "postgres") && !contains(local.own_server_services, name)
   }
 
   identity_services = {

@@ -215,7 +215,7 @@ jobs:
           others=$(terraform -chdir=terraform/environments/prod show -json "$RUNNER_TEMP/tfplan-prod" | jq -r '
             .resource_changes[]
             | select(.change.actions != ["no-op"] and .change.actions != ["read"])
-            | select((.change.actions == ["create"] and (.address | test("^module\\.(queue|bucket|dynamodb|postgres|service_identity)\\["))) | not)
+            | select((.change.actions == ["create"] and (.address | test("^module\\.(queue|bucket|dynamodb|postgres|shared_database|service_identity)\\["))) | not)
             | .address')
 
           if [ -n "$others" ]; then
@@ -236,7 +236,7 @@ jobs:
     needs: [pending, apply-prod]
     if: needs.pending.outputs.services != '' && needs.apply-prod.outputs.latest == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -267,6 +267,13 @@ jobs:
           role-to-assume: arn:aws:iam::338598051212:role/github-actions-pipeline
           aws-region: eu-west-2
 
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+
       - name: Put the approved image into prod
         env:
           SERVICES: ${{ needs.pending.outputs.services }}
@@ -293,10 +300,7 @@ jobs:
 
             # A copied file has dev's database settings, so swap in prod's. Other settings are kept.
             if [ "$(yq '.env.DB_HOST' "$prod_file")" != "null" ]; then
-              settings=$(aws rds describe-db-instances \
-                --db-instance-identifier "$service-prod" \
-                --query 'DBInstances[0].{DB_HOST: Endpoint.Address, DB_SECRET_ARN: MasterUserSecret.SecretArn}' \
-                --output json)
+              settings=$(cd platform && bash scripts/shared-database.sh "$service" prod)
               jq -e '.DB_HOST and .DB_SECRET_ARN' <<< "$settings" > /dev/null
               SETTINGS="$settings" yq -i '.env += env(SETTINGS)' "$prod_file"
             fi

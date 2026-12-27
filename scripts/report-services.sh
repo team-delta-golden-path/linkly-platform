@@ -78,7 +78,7 @@ for config in "${configs[@]}"; do
   body=$(cat <<EOF
 $marker
 
-## Linkly deployment status — $environment
+## Linkly deployment status
 
 **$summary**
 

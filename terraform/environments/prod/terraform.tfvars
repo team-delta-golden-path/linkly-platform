@@ -102,3 +102,5 @@ tailscale_router_tags = {
 }
 
 database_alerts_topic_arn = "arn:aws:sns:eu-west-2:338598051212:linkly-database-alerts"
+
+service_log_retention_days = 14

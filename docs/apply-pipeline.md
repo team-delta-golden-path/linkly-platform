@@ -25,7 +25,7 @@ The PR checks are not run again after the merge. The ruleset on `main` already n
 
 ## Promotions apply to prod on their own
 
-A promotion is a PR that changes `terraform/services/prod/`, for a new service or a new version of a live one. After it merges with 2 approvals and the dev apply succeeds, **Promote services (prod)** plans prod. It only creates queues, buckets, DynamoDB tables, Postgres databases and service permissions. If anything else would change, it stops, and a platform engineer runs **Terraform apply (prod)** first. It then puts the approved image into prod in `linkly-gitops`.
+A promotion is a PR that changes `terraform/services/prod/`, for a new service or a new version of a live one. After it merges with 2 approvals and the dev apply succeeds, **Promote services (prod)** plans prod. It only creates queues, buckets, DynamoDB tables, Postgres databases, service permissions and log groups. If anything else would change, it stops, and a platform engineer runs **Terraform apply (prod)** first. It then puts the approved image into prod in `linkly-gitops`.
 
 ## The steps in each workflow
 

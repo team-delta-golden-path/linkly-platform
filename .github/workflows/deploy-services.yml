@@ -134,6 +134,12 @@ jobs:
           GH_TOKEN: ${{ steps.reporting.outputs.token }}
         run: bash scripts/report-services.sh
 
+      - name: Delete databases of removed services
+        run: bash scripts/clean-shared-databases.sh dev
+
+      - name: Show the shared database cost split
+        run: python3 scripts/shared-database-costs.py dev >> "$GITHUB_STEP_SUMMARY"
+
       # Last, so the other services are still deployed, verified and reported.
       - name: Fail if a service was not deployed
         if: ${{ !cancelled() && steps.deploy.outputs.failed != '' }}

@@ -119,7 +119,7 @@ resource "helm_release" "fluent_bit" {
     environment = var.environment
   })]
 
-  depends_on = [helm_release.node_pool]
+  depends_on = [helm_release.node_pool, module.service_logs]
 }
 
 resource "helm_release" "kyverno" {

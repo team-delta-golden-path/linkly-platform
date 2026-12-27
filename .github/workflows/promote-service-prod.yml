@@ -215,7 +215,7 @@ jobs:
           others=$(terraform -chdir=terraform/environments/prod show -json "$RUNNER_TEMP/tfplan-prod" | jq -r '
             .resource_changes[]
             | select(.change.actions != ["no-op"] and .change.actions != ["read"])
-            | select((.change.actions == ["create"] and (.address | test("^module\\.(queue|bucket|dynamodb|postgres|shared_database|service_identity)\\["))) | not)
+            | select((.change.actions == ["create"] and (.address | test("^module\\.(queue|bucket|dynamodb|postgres|shared_database|service_identity|service_logs)\\["))) | not)
             | .address')
 
           if [ -n "$others" ]; then

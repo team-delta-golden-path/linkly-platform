@@ -88,3 +88,8 @@ variable "database_alerts_topic_arn" {
   description = "SNS topic that sends database alarms to Slack."
   type        = string
 }
+
+variable "service_log_retention_days" {
+  description = "Days to keep each service's logs in CloudWatch"
+  type        = number
+}

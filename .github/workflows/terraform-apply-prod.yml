@@ -143,6 +143,12 @@ jobs:
           bash scripts/refresh-db-settings.sh gitops
       # commits only if a setting changed, then Argo CD restarts the service with it
 
+      - name: Delete databases of removed services
+        run: bash scripts/clean-shared-databases.sh prod
+
+      - name: Show the shared database cost split
+        run: python3 scripts/shared-database-costs.py prod >> "$GITHUB_STEP_SUMMARY"
+
   summary:
     name: Terraform apply summary
     needs: [apply-prod]

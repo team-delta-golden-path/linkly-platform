@@ -68,6 +68,20 @@ module "postgres" {
   depends_on = [terraform_data.service_validation]
 }
 
+# One log group per service, tagged with the team that requested it (ADR-0008).
+# The name must match log_group_template in values/fluent-bit.yaml.
+module "service_logs" {
+  source   = "../../modules/cloudwatch"
+  for_each = local.services
+
+  log_groups = {
+    "/linkly/${var.environment}/namespaces/${each.key}-${var.environment}" = var.service_log_retention_days
+  }
+  cloudwatch_tags = local.service_tags[each.key]
+
+  depends_on = [terraform_data.service_validation]
+}
+
 module "shared_postgres" {
   source = "../../modules/postgres"
 

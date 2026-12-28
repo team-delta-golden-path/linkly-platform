@@ -42,14 +42,22 @@ bash scripts/package-dispatcher.sh
 tf() { terraform -chdir="$root" "$@"; }
 tf init -input=false
 tf plan -input=false -target="$target" -out="$work/dispatcher.plan"
-tf show -json "$work/dispatcher.plan" | jq -e --arg target "$target" '
-  [.resource_changes[] | select(.mode == "managed" and .change.actions != ["no-op"])] as $changes |
-  ($changes | length) == 1 and $changes[0].address == $target and
-  $changes[0].change.actions == ["update"] and
-  $changes[0].change.before.function_name == "linkly-platform-dispatcher" and
-  $changes[0].change.after.function_name == "linkly-platform-dispatcher" and
-  ($changes[0].change.before.source_code_hash != $changes[0].change.after.source_code_hash)
-' >/dev/null || { echo 'Unexpected plan. Nothing applied.' >&2; exit 1; }
+tf show -json "$work/dispatcher.plan" | python3 -c '
+import json, sys
+target, name = sys.argv[1:]
+changes = [r for r in json.load(sys.stdin)["resource_changes"]
+           if r["mode"] == "managed" and r["change"]["actions"] != ["no-op"]]
+if len(changes) != 1 or changes[0]["address"] != target:
+    sys.exit("Expected exactly one dispatcher change.")
+change = changes[0]["change"]
+if change["actions"] != ["update"]:
+    sys.exit("Expected an in-place update.")
+before, after = change["before"], change["after"]
+if before["function_name"] != name or after["function_name"] != name:
+    sys.exit("Unexpected Lambda name.")
+if not after.get("source_code_hash") or before["source_code_hash"] == after["source_code_hash"]:
+    sys.exit("No dispatcher code update found.")
+' "$target" "$name" || { echo 'Plan validation failed. Nothing applied.' >&2; exit 1; }
 echo 'Review the plan above. Type apply to update the dispatcher only.'
 read -r answer </dev/tty
 [[ "$answer" == apply ]] || exit 1

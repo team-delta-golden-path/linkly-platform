@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "service": "hush-postcards",
+  "team": "links",
+  "costCentre": "links",
+  "environment": "prod",
+  "request": {
+    "issue": 68,
+    "requester": "Mo-ASayed"
+  },
+  "source": {
+    "type": "repository",
+    "repository": "team-delta-golden-path/hush-app",
+    "commit": "c6ca3fa83b8e0c04d4d39e29c706566a748c19ce"
+  },
+  "resources": {
+    "queue": {
+      "type": "standard"
+    },
+    "bucket": {
+      "type": "versioned"
+    },
+    "dynamodb": {
+      "size": "small"
+    }
+  },
+  "image": {
+    "digest": "sha256:2b93222c53afe279737712dc72128735bed5a54cf83d7938df3458a5a0912b22"
+  }
+}

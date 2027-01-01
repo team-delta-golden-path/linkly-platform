@@ -1,6 +1,6 @@
 resource "github_repository" "this" {
   name       = var.repository_name
-  visibility = "private"
+  visibility = "public"
 
   has_issues   = true
   has_projects = false

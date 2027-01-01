@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 CONNECTIONS = {"small": 20, "medium": 40, "large": 60}
-OWN_SERVER = {"custer", "pixel-wall", "promo-test"}
+OWN_SERVER = set()
 
 
 def shared_services(environment):

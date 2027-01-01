@@ -157,7 +157,7 @@ locals {
   }
 
   # These had their own server before the shared one existed
-  own_server_services = ["custer", "pixel-wall", "promo-test"]
+  own_server_services = []
 
   postgres_services = {
     for name, config in local.services :

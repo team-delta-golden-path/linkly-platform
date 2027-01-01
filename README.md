@@ -1,8 +1,24 @@
-# linkly-platform
+<p align="center">
+  <img src="assets/banner.png" alt="Linkly Platform" width="100%">
+</p>
 
 Everything Linkly's services run on: the AWS infrastructure, the Kubernetes clusters, and the pipelines that build and change them. It is all code, so every change is reviewed and an environment can be rebuilt from scratch.
 
 ## How it works
+
+```mermaid
+flowchart LR
+    pr["Pull request"] --> plan["Checks and<br/>Terraform plan"]
+    plan --> review["Reviewed<br/>and merged"]
+    review --> dev["Dev updated<br/>automatically"]
+    dev -- "Infrastructure: run by hand" --> prod["Prod updated"]
+    dev -- "Services: promoted with two approvals" --> prod
+
+    classDef path fill:#FFCE2E,stroke:#0A5C43,stroke-width:2px,color:#10261E
+    classDef done fill:#0A5C43,stroke:#FFCE2E,stroke-width:2px,color:#FFFFFF
+    class pr,plan,review,dev path
+    class prod done
+```
 
 1. A developer requests a service with a form in [linkly-golden-path](https://github.com/team-delta-golden-path/linkly-golden-path). The request arrives here as a pull request.
 2. The pipeline checks the change and posts a plan of what it would do in AWS. A teammate reviews and approves it.
